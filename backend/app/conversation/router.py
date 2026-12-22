@@ -412,7 +412,6 @@ async def conversation_websocket(
                     moment_payload = CoachingMomentResponse.model_validate(moment).model_dump(
                         mode="json", by_alias=True
                     )
-                    moment_payload["originalText"] = ai_result.candidate_coaching.original_text
                     moment_payload["suggestedText"] = ai_result.candidate_coaching.suggested_text
                     moment_payload["explanation"] = (
                         ai_result.candidate_coaching.explanation

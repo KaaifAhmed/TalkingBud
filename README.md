@@ -1,6 +1,6 @@
-# TalkingBud / SpeechCoach
+# TalkingBud
 
-TalkingBud (the SpeechCoach project) is a mobile-first spoken-English
+TalkingBud is a mobile-first spoken-English
 conversation app. It gives learners an AI speaking partner, adapts language
 coaching to the learner's profile, and provides session recaps and progress
 summaries.

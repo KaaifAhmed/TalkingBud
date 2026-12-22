@@ -691,6 +691,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _finishAiAudioStream(String sessionId) async {
+    await _audio.finishLivePcmStream();
     await _audio.waitForPlayback();
     _finishAiSpeakingState(sessionId);
   }

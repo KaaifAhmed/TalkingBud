@@ -4,7 +4,7 @@ import '../../models/coaching_moment.dart';
 
 typedef CoachingMomentCard = CoachingCard;
 
-/// Warm-styled CoachingCard with inline error/success boxes and "Got it" action.
+/// Compact CoachingCard showing the corrected phrase with inline `*...*` highlights.
 class CoachingCard extends StatelessWidget {
   const CoachingCard({
     super.key,
@@ -62,8 +62,8 @@ class CoachingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final baseBody = textTheme.bodyMedium ??
-        const TextStyle(fontSize: 14, color: AppColors.textPrimary);
+    final baseBody = textTheme.bodyLarge ??
+        const TextStyle(fontSize: 16, color: AppColors.textPrimary);
     final categoryLabel =
         moment.category == 'correction' ? 'Correction' : 'Naturalness';
 
@@ -114,101 +114,23 @@ class CoachingCard extends StatelessWidget {
                 ),
               ],
             ),
-            if (moment.originalText.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.errorBackground,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 2),
-                      child: Icon(
-                        Icons.close,
-                        size: 18,
-                        color: AppColors.error,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: RichText(
-                        text: TextSpan(
-                          children: _buildHighlightedSpans(
-                            moment.originalText,
-                            baseStyle: baseBody.copyWith(
-                              color: AppColors.textPrimary,
-                            ),
-                            highlightColor: AppColors.error,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
             if (moment.suggestedText.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.successBackground,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 2),
-                      child: Icon(
-                        Icons.check,
-                        size: 18,
-                        color: AppColors.success,
-                      ),
+              const SizedBox(height: 10),
+              RichText(
+                text: TextSpan(
+                  children: _buildHighlightedSpans(
+                    moment.suggestedText,
+                    baseStyle: baseBody.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w500,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            moment.category == 'correction'
-                                ? 'Suggested:'
-                                : 'A more natural way:',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          RichText(
-                            text: TextSpan(
-                              children: _buildHighlightedSpans(
-                                moment.suggestedText,
-                                baseStyle: baseBody.copyWith(
-                                  color: AppColors.textPrimary,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                highlightColor: AppColors.success,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                    highlightColor: AppColors.success,
+                  ),
                 ),
               ),
             ],
             if (moment.explanation.isNotEmpty) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Text(
                 'Tip: ${moment.explanation}',
                 style: textTheme.bodySmall?.copyWith(

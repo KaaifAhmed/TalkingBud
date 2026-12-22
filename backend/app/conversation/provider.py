@@ -362,7 +362,6 @@ class MockVoiceProvider(VoiceConversationProvider):
             guidance_type="correction",
             guidance_summary="Use 'went' instead of 'goed' for the past tense of 'go'.",
             confidence=0.95,
-            original_text="I *goed* to the store.",
             suggested_text="I *went* to the store.",
             explanation="Use 'went' instead of 'goed' for the past tense of 'go'.",
         )
@@ -496,7 +495,7 @@ class CloudVoiceProvider(VoiceConversationProvider):
         )
         result = await self._run_live_exchange(
             system_instruction=(
-                "You are SpeechCoach, a friendly English conversation partner. "
+                "You are TalkingBud, a friendly English conversation partner. "
                 "Speak naturally and clearly using short, accessible sentences."
             ),
             text=prompt,
@@ -572,7 +571,7 @@ class CloudVoiceProvider(VoiceConversationProvider):
         )
         result = await self._run_live_exchange(
             system_instruction=(
-                "You are SpeechCoach, a friendly English conversation partner. "
+                "You are TalingBud, a friendly English conversation partner. "
                 f"The learner is {learner_context.name}, level "
                 f"{learner_context.proficiency_level}, with interests "
                 f"{', '.join(learner_context.interests)}. Feedback preference: "
@@ -620,14 +619,15 @@ class CloudVoiceProvider(VoiceConversationProvider):
         stt_confidence: float,
     ) -> ReplyAndCoachingResult:
         system_prompt = (
-            f"You are SpeechCoach, a friendly English conversation partner.\n"
+            f"You are TalkingBud, a friendly English conversation partner.\n"
             f"Learner: {learner_context.name}, level={learner_context.proficiency_level}, "
             f"interests={learner_context.interests}, "
             f"feedbackPreference={learner_context.feedback_preference}.\n"
             f"Latest utterance sttConfidence={stt_confidence:.2f}.\n"
             "Respond naturally to the meaning first, then optionally provide at most one "
             "gentle candidateCoaching item. Avoid providing any coaching if you aren't sure about "
-            "what the user said, or the rule. Coach only according to the learner's level."
+            "what the user said, or the rule. Coach only according to the learner's level. "
+            "Enclose the corrected part of the sentence in asterisks (eg. I *am a* human.) in candidateCoaching."
         )
         messages: list[SystemMessage | HumanMessage | AIMessage] = [
             SystemMessage(content=system_prompt)

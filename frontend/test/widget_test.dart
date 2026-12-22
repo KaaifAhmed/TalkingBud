@@ -738,7 +738,7 @@ void main() {
       ),
     );
 
-    expect(find.text('A more natural way:'), findsOneWidget);
+    expect(find.text('Naturalness'), findsOneWidget);
     expect(find.textContaining('I agree', findRichText: true), findsOneWidget);
     expect(
       find.text('Tip: No "am" needed before "agree".'),
