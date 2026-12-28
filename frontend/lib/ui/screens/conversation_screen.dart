@@ -230,10 +230,15 @@ class _ConversationScreenState extends State<ConversationScreen>
         child: session == null
             ? Builder(
                 builder: (context) {
-                  if (!appState.isLoading) {
+                  final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? false;
+                  if (!appState.isLoading &&
+                      isCurrentRoute &&
+                      appState.latestRecap == null) {
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (mounted &&
+                          (ModalRoute.of(context)?.isCurrent ?? false) &&
                           appState.activeSession == null &&
+                          appState.latestRecap == null &&
                           !appState.isLoading) {
                         appState.startSession().catchError((_) {});
                       }

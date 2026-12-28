@@ -130,8 +130,10 @@ class RecapScreen extends StatelessWidget {
                   shape: const StadiumBorder(),
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
-                onPressed: () =>
-                    Navigator.of(context).popUntil((r) => r.isFirst),
+                onPressed: () {
+                  Navigator.of(context).popUntil((r) => r.isFirst);
+                  appState.startSession().catchError((_) {});
+                },
                 child: const Text('Back to Conversation'),
               ),
             ),

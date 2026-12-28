@@ -1,20 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import 'core/network/api_client.dart';
+import 'ai/gemini_live_provider.dart';
+import 'ai/mock_voice_provider.dart';
+import 'core/config/ai_config.dart';
 import 'core/navigation/app_route_observer.dart';
 import 'core/theme/app_theme.dart';
-import 'services/auth_storage.dart';
+import 'data/repositories/sqlite_speech_coach_repository.dart';
 import 'state/app_state.dart';
 import 'ui/screens/conversation_screen.dart';
 import 'ui/screens/onboarding_screen.dart';
 
 void main() {
-  final authStorage = AuthStorage();
-  final apiClient = ApiClient(authStorage: authStorage);
+  WidgetsFlutterBinding.ensureInitialized();
+  final repository = SqliteSpeechCoachRepository();
+  final voiceProvider =
+      AiConfig.useMockVoiceProvider || !AiConfig.hasGeminiApiKey
+          ? MockVoiceProvider()
+          : GeminiLiveProvider();
+
   runApp(
     ChangeNotifierProvider(
-      create: (_) => AppState(apiClient: apiClient, authStorage: authStorage),
+      create: (_) => AppState(
+        repository: repository,
+        voiceProvider: voiceProvider,
+      ),
       child: const SpeechCoachApp(),
     ),
   );
