@@ -1,0 +1,17 @@
+name = "talkingbud-token-broker"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+[vars]
+GEMINI_LIVE_MODEL = "models/gemini-4-live"
+DAILY_SESSION_LIMIT = "20"
+MIN_APP_VERSION = "1.0.0"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "talkingbud"
+database_id = "5a3d661f-ba9c-4a3c-93e9-a9f70a4b8d7c"
+
+# Set secrets via Wrangler (never commit real values):
+#   wrangler secret put GEMINI_API_KEY
+#   wrangler secret put GOOGLE_WEB_CLIENT_ID

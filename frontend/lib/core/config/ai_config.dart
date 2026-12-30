@@ -1,17 +1,19 @@
-/// Phase 1 temporary AI configuration loaded from build-time `--dart-define`.
+/// Runtime AI configuration loaded from build-time `--dart-define`.
 ///
-/// Never hardcode real API keys in committed source. Phase 2 replaces the
-/// temporary key with a Cloudflare Worker token-broker minting ephemeral tokens.
+/// No permanent Gemini API key is embedded in the Flutter client.
+/// Live sessions fetch short-lived ephemeral tokens from the Cloudflare Worker
+/// token-broker (`POST /api/token`).
 class AiConfig {
   const AiConfig._();
 
-  /// Temporary dev-only Gemini API key passed via `--dart-define=GEMINI_API_KEY=...`.
-  static const String geminiApiKey = String.fromEnvironment(
-    'GEMINI_API_KEY',
+  /// Base URL of the deployed Cloudflare Worker token-broker.
+  /// Example: `https://talkingbud-token-broker.<subdomain>.workers.dev`
+  static const String tokenBrokerUrl = String.fromEnvironment(
+    'TOKEN_BROKER_URL',
     defaultValue: '',
   );
 
-  /// Gemini Live model used for direct BidiGenerateContent WebSocket sessions.
+  /// Fallback model name if omitted by the broker response.
   static const String geminiLiveModel = String.fromEnvironment(
     'GEMINI_LIVE_MODEL',
     defaultValue: 'models/gemini-4-live',
@@ -23,13 +25,18 @@ class AiConfig {
     defaultValue: false,
   );
 
-  static bool get hasGeminiApiKey => geminiApiKey.trim().isNotEmpty;
+  static bool get hasTokenBrokerUrl => tokenBrokerUrl.trim().isNotEmpty;
 
-  static Uri geminiLiveWebSocketUri(String apiKey) {
+  static Uri tokenEndpointUri([String? baseUrl]) {
+    final raw = (baseUrl ?? tokenBrokerUrl).trim().replaceAll(RegExp(r'/+$'), '');
+    return Uri.parse('$raw/api/token');
+  }
+
+  static Uri geminiLiveWebSocketUriForToken(String ephemeralToken) {
     return Uri.parse(
       'wss://generativelanguage.googleapis.com/ws/'
-      'google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent'
-      '?key=${Uri.encodeQueryComponent(apiKey)}',
+      'google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained'
+      '?access_token=${Uri.encodeQueryComponent(ephemeralToken)}',
     );
   }
 }

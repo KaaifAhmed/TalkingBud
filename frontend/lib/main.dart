@@ -9,6 +9,7 @@ import 'core/theme/app_theme.dart';
 import 'data/repositories/sqlite_talking_bud_repository.dart';
 import 'services/drive_sync_adapter.dart';
 import 'services/google_auth_service.dart';
+import 'services/token_broker_service.dart';
 import 'state/app_state.dart';
 import 'ui/screens/conversation_screen.dart';
 import 'ui/screens/onboarding_screen.dart';
@@ -18,11 +19,12 @@ Future<void> main() async {
   final googleAuthService = GoogleAuthService();
   await googleAuthService.initialize();
   final driveSyncAdapter = DriveSyncAdapter(authService: googleAuthService);
+  final tokenBrokerService = TokenBrokerService(authService: googleAuthService);
   final repository = SqliteTalkingBudRepository();
   final voiceProvider =
-      AiConfig.useMockVoiceProvider || !AiConfig.hasGeminiApiKey
+      AiConfig.useMockVoiceProvider || !AiConfig.hasTokenBrokerUrl
           ? MockVoiceProvider()
-          : GeminiLiveProvider();
+          : GeminiLiveProvider(tokenBroker: tokenBrokerService);
 
   runApp(
     ChangeNotifierProvider(

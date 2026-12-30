@@ -5,23 +5,19 @@ import 'dart:typed_data';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../core/config/ai_config.dart';
+import '../services/token_broker_service.dart';
 import 'companion_personas.dart';
 import 'voice_conversation_provider.dart';
 
-/// Direct client-to-Gemini Live WebSocket provider (Phase 1, temporary dev key).
-///
-/// Connects directly to the Gemini Live `v1beta` `BidiGenerateContent` endpoint
-/// with no backend server or audio proxy in between. Phase 2 will supply a
-/// short-lived ephemeral token minted by the Cloudflare Worker instead of a key.
+/// Direct client-to-Gemini Live WebSocket provider authenticated via
+/// short-lived ephemeral tokens minted by the Cloudflare Worker token-broker.
 class GeminiLiveProvider implements VoiceConversationProvider {
   GeminiLiveProvider({
-    String? apiKey,
-    String? model,
-  }) : _apiKey = apiKey ?? AiConfig.geminiApiKey,
-       _model = model ?? AiConfig.geminiLiveModel;
+    required TokenBrokerService tokenBroker,
+  }) : _tokenBroker = tokenBroker;
 
-  final String _apiKey;
-  final String _model;
+  final TokenBrokerService _tokenBroker;
+  String _model = AiConfig.geminiLiveModel;
 
   final StreamController<TurnEvent> _eventsController =
       StreamController<TurnEvent>.broadcast();
@@ -40,13 +36,6 @@ class GeminiLiveProvider implements VoiceConversationProvider {
 
   @override
   Future<GreetingResult> startSession(LearnerContext learner) async {
-    if (_apiKey.trim().isEmpty) {
-      throw StateError(
-        'GEMINI_API_KEY is not set. Run with --dart-define=GEMINI_API_KEY=... '
-        'or enable --dart-define=USE_MOCK_VOICE_PROVIDER=true.',
-      );
-    }
-
     await _connect(learner);
 
     // Ask Gemini Live to open the conversation with a live spoken greeting.
@@ -107,7 +96,11 @@ class GeminiLiveProvider implements VoiceConversationProvider {
   }
 
   Future<void> _connect(LearnerContext learner) async {
-    final uri = AiConfig.geminiLiveWebSocketUri(_apiKey);
+    final sessionToken = await _tokenBroker.fetchSessionToken(
+      interactive: true,
+    );
+    _model = sessionToken.model;
+    final uri = AiConfig.geminiLiveWebSocketUriForToken(sessionToken.token);
     final channel = WebSocketChannel.connect(uri);
     _channel = channel;
 

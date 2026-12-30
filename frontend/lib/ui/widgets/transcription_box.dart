@@ -30,10 +30,11 @@ class TranscriptionBox extends StatelessWidget {
           color: AppColors.sand.withValues(alpha: 0.9),
         ),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
+          Flexible(
             child: visibleEntries.isEmpty
                 ? Text(
                     'Live transcript will appear here...',
@@ -73,20 +74,25 @@ class TranscriptionBox extends StatelessWidget {
                     ),
                   ),
           ),
-          if (onReplay != null) ...[
-            const SizedBox(width: 8),
-            IconButton(
-              onPressed: onReplay,
-              tooltip: 'Replay AI audio',
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-              icon: const Icon(
-                Icons.replay,
-                size: 18,
-                color: AppColors.primary,
+          if (onReplay != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(
+                onPressed: onReplay,
+                tooltip: 'Replay AI audio',
+                padding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(),
+                style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: const Icon(
+                  Icons.replay,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
               ),
             ),
-          ],
         ],
       ),
     );

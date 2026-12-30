@@ -23,4 +23,28 @@ pumpAndSettle*.db
 .flutter-plugins
 /backend/audio_dumps/
 
+# Node.js dependencies and generated artifacts
+node_modules/
+.npm/
+.wrangler/
+dist/
+coverage/
+.next/
+.nuxt/
+.output/
+.turbo/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Local editor and operating system files
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+*.swp
+*.log
+
 *.apps.googleusercontent.com.json

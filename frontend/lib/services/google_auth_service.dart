@@ -121,6 +121,24 @@ class GoogleAuthService {
     }
   }
 
+  /// Returns a Google Sign-In ID token for authenticating against the
+  /// Cloudflare Worker token-broker (`POST /api/token`).
+  Future<String?> getIdToken({required bool interactive}) async {
+    if (!_initialized && !interactive) return null;
+    await _ensureInitialized();
+
+    final signIn = GoogleSignIn.instance;
+    GoogleSignInAccount? account = _currentAccount;
+    account ??= await signIn.attemptLightweightAuthentication();
+    if (account == null && interactive) {
+      account = await signIn.authenticate(scopeHint: driveScopes);
+    }
+    _currentAccount = account;
+    if (account == null) return null;
+
+    return account.authentication.idToken;
+  }
+
   Future<void> signOut() async {
     if (!_initialized) return;
     await GoogleSignIn.instance.signOut();
