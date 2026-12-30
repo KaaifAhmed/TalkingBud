@@ -19,6 +19,59 @@ class RecapScreen extends StatelessWidget {
       );
     }
 
+    if (recap.isEmptySession) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.chat_bubble_outline_rounded,
+                  size: 56,
+                  color: AppColors.textSecondary,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  "You didn't start a conversation this time",
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'No session was saved to your history or progress.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                ),
+                const SizedBox(height: 28),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                    onPressed: () {
+                      Navigator.of(context).popUntil((r) => r.isFirst);
+                      appState.startSession().catchError((_) {});
+                    },
+                    child: const Text('Start again'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     final improvements = recap.focusAreas
         .where((a) => !a.startsWith('Next focus:'))
         .toList();
@@ -26,6 +79,24 @@ class RecapScreen extends StatelessWidget {
         .where((a) => a.startsWith('Next focus:'))
         .map((a) => a.replaceFirst('Next focus:', '').trim())
         .toList();
+
+    final metaParts = <String>[];
+    if (recap.date != null) {
+      final d = recap.date!.toLocal();
+      metaParts.add(
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}',
+      );
+    }
+    if (recap.durationSeconds > 0) {
+      final mins = recap.durationSeconds ~/ 60;
+      final secs = recap.durationSeconds % 60;
+      metaParts.add(mins > 0 ? '${mins}m ${secs}s' : '${secs}s');
+    }
+    if (recap.turnCount > 0) {
+      metaParts.add(
+        '${recap.turnCount} ${recap.turnCount == 1 ? 'turn' : 'turns'}',
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -60,7 +131,9 @@ class RecapScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'Great conversation!',
+              recap.title?.isNotEmpty == true
+                  ? recap.title!
+                  : 'Great conversation!',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w700,
@@ -69,7 +142,9 @@ class RecapScreen extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              "Here's your recap.",
+              metaParts.isNotEmpty
+                  ? metaParts.join(' · ')
+                  : "Here's your recap.",
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: AppColors.textSecondary,

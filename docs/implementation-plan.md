@@ -32,12 +32,12 @@
 
 
 2. **Step 2 — Learner Details**
-* Collect `name`, `nativeLanguage`, and `proficiencyLevel` (plus optional `interests` chips). Keep validation lightweight and show a step progress indicator.
+* Collect `name`, `nativeLanguage`, and `proficiencyLevel`, plus optional `interests` chips. Keep validation lightweight and show a step progress indicator.
 
 
 3. **Step 3 — AI Companion & Coaching Config**
 * Collect `feedbackPreference` and `avatarId`.
-* **Interactive Avatar Picker:** Create a reusable widget (so **Settings** can reuse it in Phase 4) displaying each avatar's animated graphic inside a swipeable card/carousel. Tapping an avatar plays a **pre-bundled local audio clip** (e.g., *"Hi, I'm Alex—ready to practice?"*) while syncing the avatar's speaking animation. Using bundled local assets guarantees zero network latency and zero API token cost during onboarding.
+* **Interactive Avatar Picker:** Create a reusable widget (so **Settings** can reuse it in Phase 4) displaying each avatar's animated graphic inside a swipeable card/carousel. Tapping an avatar plays a **pre-bundled local audio clip** according to their personality (e.g., *"Hi, I'm Alex, ready to practice?"*) while syncing the avatar's speaking animation. Using bundled local assets guarantees zero network latency and zero API token cost during onboarding.
 
 
 4. **Step 4 — Cloud Backup Opt-In**
@@ -100,6 +100,7 @@ Use gemini-live for these, don't hardcode.
 * **Required legal/trust pages:**
 * `/privacy` (explicitly stating local-first SQLite, Drive `appDataFolder`, and no stored raw audio/transcripts).
 * `/terms` (usage terms, beta/APK notice, daily rate-limit note).
+* **Account Deletion:** Allow the users to delete their accounts and unlink their Google Account and Google Drive link.
 
 
 * **APK hygiene:** Display the current APK version and release date on the button, and link `/privacy` and `/terms` from inside the app's Settings screen.

@@ -73,6 +73,13 @@ class InMemoryTalkingBudRepository implements TalkingBudRepository {
   }
 
   @override
+  Future<void> deleteSession(String sessionId) async {
+    _sessions.remove(sessionId);
+    _moments.removeWhere((_, m) => m.sessionId == sessionId);
+    _recapsBySession.remove(sessionId);
+  }
+
+  @override
   Future<List<CoachingMomentRecord>> listCoachingMoments(
     String sessionId,
   ) async {

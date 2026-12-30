@@ -55,6 +55,7 @@ class AppState extends ChangeNotifier {
 
   StreamSubscription<TurnEvent>? _voiceSub;
   final BytesBuilder _streamedAiAudio = BytesBuilder(copy: false);
+  final List<Future<void>> _pendingCoachingSaves = [];
   bool _hasActiveAiTranscript = false;
 
   // Google Drive backup state
@@ -331,6 +332,7 @@ class AppState extends ChangeNotifier {
     required String proficiencyLevel,
     required List<String> interests,
     required String feedbackPreference,
+    String selectedAvatarId = 'avatar_1',
   }) async {
     _setLoading(true);
     try {
@@ -340,6 +342,7 @@ class AppState extends ChangeNotifier {
         proficiencyLevel: proficiencyLevel,
         interests: interests,
         feedbackPreference: feedbackPreference,
+        selectedAvatarId: selectedAvatarId,
       );
       errorMessage = null;
       await fetchDashboard();
@@ -656,27 +659,44 @@ class AppState extends ChangeNotifier {
     _setLoading(true);
     try {
       await _audio.stopRecording();
+      // Generate AI end-of-session review while the Live session is still open.
+      AiRecapSummary? aiRecap;
+      if (_ephemeral.getUserUtteranceCount(session.sessionId) > 0 &&
+          _voiceProvider.isConnected) {
+        final ctx = await _profileManager.getLearnerContext(current.id);
+        aiRecap = await _voiceProvider.generateRecapSummary(
+          learner: ctx,
+          recentTurns: session.turnHistory,
+        );
+      }
       await _voiceProvider.close();
+      // Ensure any in-flight coaching moment writes finish before building recap.
+      if (_pendingCoachingSaves.isNotEmpty) {
+        await Future.wait(List<Future<void>>.from(_pendingCoachingSaves));
+      }
       final recap = await _conversationManager.endSession(
         sessionId: session.sessionId,
         learnerId: current.id,
+        aiRecap: aiRecap,
       );
       latestRecap = recap;
       activeSession = null;
       await fetchDashboard();
       await fetchSessions();
-      // Non-blocking debounced background backup when Drive backup is enabled.
-      _driveSync?.schedulePostSessionBackup(
-        onCompleted: () async {
-          lastBackupAt = await _driveSync.getLastBackupAt();
-          driveStatusMessage = 'Backed up automatically.';
-          notifyListeners();
-        },
-        onError: (e) {
-          driveErrorMessage = 'Auto-backup failed: $e';
-          notifyListeners();
-        },
-      );
+      // Non-blocking debounced background backup only for non-empty sessions.
+      if (!recap.isEmptySession) {
+        _driveSync?.schedulePostSessionBackup(
+          onCompleted: () async {
+            lastBackupAt = await _driveSync.getLastBackupAt();
+            driveStatusMessage = 'Backed up automatically.';
+            notifyListeners();
+          },
+          onError: (e) {
+            driveErrorMessage = 'Auto-backup failed: $e';
+            notifyListeners();
+          },
+        );
+      }
       return recap;
     } finally {
       _setLoading(false);
@@ -844,14 +864,14 @@ class AppState extends ChangeNotifier {
       case 'candidate_coaching':
         final candidate = event.candidateCoaching;
         if (candidate == null) return;
-        unawaited(
-          _evaluateCandidateCoaching(
-            sessionId: session.sessionId,
-            learnerId: current.id,
-            candidate: candidate,
-            sttConfidence: event.sttConfidence,
-          ),
-        );
+        late final Future<void> saveFuture;
+        saveFuture = _evaluateCandidateCoaching(
+          sessionId: session.sessionId,
+          learnerId: current.id,
+          candidate: candidate,
+          sttConfidence: event.sttConfidence,
+        ).whenComplete(() => _pendingCoachingSaves.remove(saveFuture));
+        _pendingCoachingSaves.add(saveFuture);
         break;
       case 'error':
         errorMessage = event.errorMessage ?? 'Voice provider error';

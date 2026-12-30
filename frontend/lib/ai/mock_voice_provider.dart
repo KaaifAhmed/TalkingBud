@@ -98,6 +98,20 @@ class MockVoiceProvider implements VoiceConversationProvider {
   }
 
   @override
+  Future<AiRecapSummary?> generateRecapSummary({
+    required LearnerContext learner,
+    required List<Map<String, String>> recentTurns,
+  }) async {
+    if (recentTurns.isEmpty) return null;
+    return const AiRecapSummary(
+      title: 'Park Visit Practice',
+      positiveObservation:
+          'You answered naturally and kept the conversation moving forward.',
+      nextFocus: 'Practice using past-tense verbs consistently.',
+    );
+  }
+
+  @override
   Future<void> close() async {
     _connected = false;
   }

@@ -1,6 +1,6 @@
 import 'coaching_moment.dart';
 
-/// Post-session recap returned by POST /api/sessions/{id}/end or GET /api/sessions/{id}/recap.
+/// Post-session recap built from real session data (Phase 3).
 class ConversationRecap {
   const ConversationRecap({
     required this.sessionId,
@@ -9,6 +9,11 @@ class ConversationRecap {
     required this.focusAreas,
     required this.coachingMoments,
     this.isFlagged = false,
+    this.title,
+    this.date,
+    this.durationSeconds = 0,
+    this.turnCount = 0,
+    this.isEmptySession = false,
   });
 
   final String sessionId;
@@ -17,6 +22,23 @@ class ConversationRecap {
   final List<String> focusAreas;
   final List<CoachingMoment> coachingMoments;
   final bool isFlagged;
+  final String? title;
+  final DateTime? date;
+  final int durationSeconds;
+  final int turnCount;
+  final bool isEmptySession;
+
+  /// Returned when the learner ends a session with zero spoken turns.
+  factory ConversationRecap.empty({required String sessionId}) {
+    return ConversationRecap(
+      sessionId: sessionId,
+      summary: "You didn't start a conversation this time.",
+      strengths: const [],
+      focusAreas: const [],
+      coachingMoments: const [],
+      isEmptySession: true,
+    );
+  }
 
   factory ConversationRecap.fromJson(Map<String, dynamic> json) {
     final positive = json['positiveObservation']?.toString() ?? '';
@@ -58,6 +80,11 @@ class ConversationRecap {
       focusAreas: focusAreas,
       coachingMoments: coachingMoments,
       isFlagged: isFlagged ?? this.isFlagged,
+      title: title,
+      date: date,
+      durationSeconds: durationSeconds,
+      turnCount: turnCount,
+      isEmptySession: isEmptySession,
     );
   }
 }

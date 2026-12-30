@@ -190,6 +190,7 @@ abstract class TalkingBudRepository {
   Future<List<ConversationSessionRecord>> listActiveSessions(String learnerId);
   Future<ConversationSessionRecord?> getSession(String sessionId);
   Future<void> saveSession(ConversationSessionRecord session);
+  Future<void> deleteSession(String sessionId);
 
   Future<List<CoachingMomentRecord>> listCoachingMoments(String sessionId);
   Future<CoachingMomentRecord?> getCoachingMoment(String momentId);

@@ -13,6 +13,7 @@ class EphemeralSessionState {
   final BytesBuilder audioBuffer = BytesBuilder(copy: false);
   final List<EphemeralTurn> history = [];
   int turnsSinceLastCoaching = 99; // allow coaching on first eligible turn
+  int userUtteranceCount = 0;
 }
 
 /// Manages in-memory audio buffers and transcripts for active sessions.
@@ -34,7 +35,15 @@ class EphemeralSessionManager {
   }
 
   void appendTurn(String sessionId, String role, String text) {
-    getOrCreate(sessionId).history.add(EphemeralTurn(role: role, text: text));
+    final state = getOrCreate(sessionId);
+    state.history.add(EphemeralTurn(role: role, text: text));
+    if (role == 'learner' && text.trim().isNotEmpty) {
+      state.userUtteranceCount += 1;
+    }
+  }
+
+  int getUserUtteranceCount(String sessionId) {
+    return _sessions[sessionId]?.userUtteranceCount ?? 0;
   }
 
   void resyncContext(String sessionId, List<EphemeralTurn> recentTurns) {

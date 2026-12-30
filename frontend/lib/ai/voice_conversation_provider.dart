@@ -77,6 +77,19 @@ class TurnEvent {
   final String? errorMessage;
 }
 
+/// Structured end-of-session review returned by the AI provider.
+class AiRecapSummary {
+  const AiRecapSummary({
+    this.title,
+    this.positiveObservation,
+    this.nextFocus,
+  });
+
+  final String? title;
+  final String? positiveObservation;
+  final String? nextFocus;
+}
+
 /// Provider-agnostic interface for live voice conversations (direct Gemini Live or mock).
 abstract class VoiceConversationProvider {
   /// Broadcast stream of real-time turn events from the provider.
@@ -102,6 +115,13 @@ abstract class VoiceConversationProvider {
 
   /// Requests a gentle conversational nudge from the AI partner.
   Future<void> sendUserNudge();
+
+  /// Requests a short AI-generated end-of-session recap before closing.
+  /// Returns `null` if unavailable or unsupported by the provider.
+  Future<AiRecapSummary?> generateRecapSummary({
+    required LearnerContext learner,
+    required List<Map<String, String>> recentTurns,
+  }) async => null;
 
   /// Closes the live session and releases transport resources.
   Future<void> close();

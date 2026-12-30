@@ -80,6 +80,7 @@ flutter:
     - assets/logo-dark.png
     - assets/transparent-icon.png
     - assets/icon.jpg
+    - assets/voice_previews/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

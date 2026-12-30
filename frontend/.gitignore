@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Temporary local Gemini TTS generator
+/scripts/generate_voice_previews.py

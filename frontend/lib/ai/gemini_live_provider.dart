@@ -27,6 +27,7 @@ class GeminiLiveProvider implements VoiceConversationProvider {
   bool _connected = false;
   bool _activityActive = false;
   StringBuffer _pendingAiText = StringBuffer();
+  Completer<AiRecapSummary?>? _recapCompleter;
 
   @override
   Stream<TurnEvent> get events => _eventsController.stream;
@@ -216,6 +217,31 @@ class GeminiLiveProvider implements VoiceConversationProvider {
                   ],
                 },
               },
+              {
+                'name': 'submit_session_recap',
+                'description':
+                    'Submit a short end-of-session review with title, positiveObservation, and nextFocus.',
+                'parameters': {
+                  'type': 'OBJECT',
+                  'properties': {
+                    'title': {
+                      'type': 'STRING',
+                      'description': 'Concise 3-5 word conversation title.',
+                    },
+                    'positiveObservation': {
+                      'type': 'STRING',
+                      'description':
+                          'Specific, encouraging 1-2 sentence observation of what the learner did well.',
+                    },
+                    'nextFocus': {
+                      'type': 'STRING',
+                      'description':
+                          'One clear, actionable focus area for the next conversation.',
+                    },
+                  },
+                  'required': ['title', 'positiveObservation', 'nextFocus'],
+                },
+              },
             ],
           },
         ],
@@ -256,6 +282,51 @@ class GeminiLiveProvider implements VoiceConversationProvider {
       _sendJson({
         'realtimeInput': {'activityEnd': {}},
       });
+    }
+  }
+
+  @override
+  Future<AiRecapSummary?> generateRecapSummary({
+    required LearnerContext learner,
+    required List<Map<String, String>> recentTurns,
+  }) async {
+    if (!_connected || _channel == null || recentTurns.isEmpty) return null;
+
+    final completer = Completer<AiRecapSummary?>();
+    _recapCompleter = completer;
+
+    final summaryLines = recentTurns
+        .take(20)
+        .map((t) => '${t['role']}: ${t['text']}')
+        .join('\n');
+
+    _sendJson({
+      'clientContent': {
+        'turns': [
+          {
+            'role': 'user',
+            'parts': [
+              {
+                'text':
+                    'The conversation has ended. Call the submit_session_recap tool '
+                    'based on this conversation (do NOT speak aloud):\n$summaryLines',
+              },
+            ],
+          },
+        ],
+        'turnComplete': true,
+      },
+    });
+
+    try {
+      return await completer.future.timeout(
+        const Duration(seconds: 6),
+        onTimeout: () => null,
+      );
+    } finally {
+      if (_recapCompleter == completer) {
+        _recapCompleter = null;
+      }
     }
   }
 
@@ -321,6 +392,18 @@ class GeminiLiveProvider implements VoiceConversationProvider {
               ),
             ),
           );
+        } else if (name == 'submit_session_recap') {
+          final recapCompleter = _recapCompleter;
+          if (recapCompleter != null && !recapCompleter.isCompleted) {
+            recapCompleter.complete(
+              AiRecapSummary(
+                title: args['title']?.toString().trim(),
+                positiveObservation:
+                    args['positiveObservation']?.toString().trim(),
+                nextFocus: args['nextFocus']?.toString().trim(),
+              ),
+            );
+          }
         }
         if (id != null && name != null) {
           responses.add({

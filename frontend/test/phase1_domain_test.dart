@@ -186,14 +186,38 @@ void main() {
       expect(updatedDashboard.totalSessions, 1);
       expect(updatedDashboard.recurringPatternSummary, contains('grammar'));
 
-      // Verify session title was derived and status is completed.
+      // Verify session title was derived cleanly and status is completed.
       final sessions = await conversationManager.listSessions(learner.id);
       expect(sessions.single.status, 'completed');
-      expect(sessions.single.title, isNotNull);
-      expect(sessions.single.title!, contains('I want to talk'));
+      expect(sessions.single.title, equals('My Trip To Lahore'));
 
       // Verify ephemeral state was cleared.
       expect(ephemeral.getOrCreate(started.summary.id).history, isEmpty);
+    });
+
+    test('discards zero-turn empty sessions without saving or updating progress', () async {
+      final learner = await profileManager.createLearner(
+        name: 'Ayesha',
+        nativeLanguage: 'Urdu',
+        proficiencyLevel: 'intermediate',
+        interests: const ['travel'],
+        feedbackPreference: 'balanced',
+      );
+
+      final started = await conversationManager.startSession(
+        learnerId: learner.id,
+        provider: provider,
+      );
+
+      final recap = await conversationManager.endSession(
+        sessionId: started.summary.id,
+        learnerId: learner.id,
+      );
+
+      expect(recap.isEmptySession, isTrue);
+      expect(await conversationManager.listSessions(learner.id), isEmpty);
+      final dashboard = await profileManager.getDashboard(learner.id);
+      expect(dashboard.totalSessions, 0);
     });
   });
 }

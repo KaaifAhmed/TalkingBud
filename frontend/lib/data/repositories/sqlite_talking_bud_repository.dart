@@ -141,6 +141,16 @@ class SqliteTalkingBudRepository implements TalkingBudRepository {
   }
 
   @override
+  Future<void> deleteSession(String sessionId) async {
+    final db = await _db;
+    await db.delete(
+      'conversation_sessions',
+      where: 'id = ?',
+      whereArgs: [sessionId],
+    );
+  }
+
+  @override
   Future<List<CoachingMomentRecord>> listCoachingMoments(
     String sessionId,
   ) async {
