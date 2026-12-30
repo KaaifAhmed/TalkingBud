@@ -13,12 +13,16 @@ class AppDatabase {
 
   static Database? _instance;
 
+  static Future<String> databasePath() async {
+    final dbPath = await getDatabasesPath();
+    return p.join(dbPath, _dbName);
+  }
+
   static Future<Database> open() async {
     if (_instance != null && _instance!.isOpen) {
       return _instance!;
     }
-    final dbPath = await getDatabasesPath();
-    final fullPath = p.join(dbPath, _dbName);
+    final fullPath = await databasePath();
     _instance = await openDatabase(
       fullPath,
       version: schemaVersion,
@@ -33,6 +37,16 @@ class AppDatabase {
       },
     );
     return _instance!;
+  }
+
+  /// Flushes WAL pages into the main database file before reading bytes.
+  static Future<void> checkpointWal() async {
+    final db = await open();
+    try {
+      await db.execute('PRAGMA wal_checkpoint(TRUNCATE)');
+    } catch (_) {
+      // Safe no-op when journal mode is not WAL.
+    }
   }
 
   static Future<void> close() async {

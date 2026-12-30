@@ -17,6 +17,8 @@ import '../models/conversation_session_summary.dart';
 import '../models/learner_profile.dart';
 import '../models/progress_dashboard.dart';
 import '../services/audio_service.dart';
+import '../services/drive_sync_adapter.dart';
+import '../services/google_auth_service.dart';
 
 /// Root application state wired exclusively to the local Domain/Logic Layer
 /// and provider-agnostic [VoiceConversationProvider] (Phase 1 local-first).
@@ -25,9 +27,13 @@ class AppState extends ChangeNotifier {
     TalkingBudRepository? repository,
     VoiceConversationProvider? voiceProvider,
     AudioService? audioService,
+    GoogleAuthService? googleAuthService,
+    DriveSyncAdapter? driveSyncAdapter,
   }) : _repo = repository ?? InMemoryTalkingBudRepository(),
        _voiceProvider = voiceProvider ?? MockVoiceProvider(),
        _audio = audioService ?? AudioService(),
+       _googleAuth = googleAuthService ?? GoogleAuthService(),
+       _driveSync = driveSyncAdapter,
        _ephemeral = EphemeralSessionManager() {
     _profileManager = ProfileManager(repository: _repo);
     _conversationManager = ConversationManager(
@@ -41,6 +47,8 @@ class AppState extends ChangeNotifier {
   final TalkingBudRepository _repo;
   final VoiceConversationProvider _voiceProvider;
   final AudioService _audio;
+  final GoogleAuthService _googleAuth;
+  final DriveSyncAdapter? _driveSync;
   final EphemeralSessionManager _ephemeral;
   late final ProfileManager _profileManager;
   late final ConversationManager _conversationManager;
@@ -48,6 +56,18 @@ class AppState extends ChangeNotifier {
   StreamSubscription<TurnEvent>? _voiceSub;
   final BytesBuilder _streamedAiAudio = BytesBuilder(copy: false);
   bool _hasActiveAiTranscript = false;
+
+  // Google Drive backup state
+  bool isSyncingDrive = false;
+  bool driveBackupEnabled = false;
+  DateTime? lastBackupAt;
+  String? driveErrorMessage;
+  String? driveStatusMessage;
+
+  String? get googleAccountEmail => _googleAuth.currentAccount?.email;
+  String? get googleAccountDisplayName =>
+      _googleAuth.currentAccount?.displayName;
+  bool get isDriveConnected => _googleAuth.currentAccount != null;
 
   LearnerProfile? learner;
   ProgressDashboard? dashboard;
@@ -116,6 +136,7 @@ class AppState extends ChangeNotifier {
 
   Future<bool> tryRestoreSession() async {
     try {
+      await _loadDriveMetadata();
       final existing = await _profileManager.getCurrentProfile();
       if (existing == null) return false;
       learner = existing;
@@ -126,6 +147,160 @@ class AppState extends ChangeNotifier {
       debugPrint('Failed to restore session: $e\n$stack');
       errorMessage = 'Could not restore your saved profile: $e';
       return learner != null;
+    }
+  }
+
+  Future<void> _loadDriveMetadata() async {
+    final driveSync = _driveSync;
+    if (driveSync == null) return;
+    driveBackupEnabled = await driveSync.isBackupEnabled();
+    lastBackupAt = await driveSync.getLastBackupAt();
+    await _googleAuth.trySilentSignIn();
+  }
+
+  /// Interactively signs in with Google and grants `drive.appdata` scope.
+  Future<void> connectDriveBackup() async {
+    final driveSync = _driveSync;
+    if (driveSync == null) {
+      throw StateError('Drive backup is not available in this configuration.');
+    }
+    isSyncingDrive = true;
+    driveErrorMessage = null;
+    driveStatusMessage = null;
+    notifyListeners();
+    try {
+      final account = await _googleAuth.connectDriveInteractive();
+      await driveSync.setBackupEnabled(true);
+      driveBackupEnabled = true;
+      lastBackupAt = await driveSync.getLastBackupAt();
+      driveStatusMessage = 'Connected as ${account.email}';
+    } catch (e) {
+      driveErrorMessage = e.toString();
+      rethrow;
+    } finally {
+      isSyncingDrive = false;
+      notifyListeners();
+    }
+  }
+
+  /// Signs in with Google, checks `appDataFolder` for an existing backup, and
+  /// automatically restores it if found.
+  ///
+  /// Returns `true` if a previous profile/backup was restored, or `false` if
+  /// no backup exists (in which case the learner can complete onboarding).
+  Future<bool> signInAndCheckRestore() async {
+    final driveSync = _driveSync;
+    if (driveSync == null) {
+      throw StateError('Drive backup is not available in this configuration.');
+    }
+    isSyncingDrive = true;
+    driveErrorMessage = null;
+    driveStatusMessage = 'Checking for your TalkingBud backup...';
+    notifyListeners();
+    try {
+      await _googleAuth.connectDriveInteractive();
+      await driveSync.setBackupEnabled(true);
+      driveBackupEnabled = true;
+
+      final remote = await driveSync.checkRemoteBackup(interactive: false);
+      if (remote == null) {
+        driveStatusMessage = null;
+        return false;
+      }
+
+      driveStatusMessage = 'Restoring your TalkingBud backup...';
+      notifyListeners();
+
+      final manifest = await driveSync.restoreFromDrive(interactive: false);
+      lastBackupAt = manifest.exportedAt;
+      await fetchProfile();
+      await fetchDashboard();
+      await fetchSessions();
+      driveStatusMessage = 'Welcome back! Backup restored.';
+      return learner != null;
+    } catch (e) {
+      driveErrorMessage = e.toString();
+      driveStatusMessage = null;
+      rethrow;
+    } finally {
+      isSyncingDrive = false;
+      notifyListeners();
+    }
+  }
+
+  /// Triggers an immediate backup to Google Drive `appDataFolder`.
+  Future<BackupManifest?> backupNow() async {
+    final driveSync = _driveSync;
+    if (driveSync == null) {
+      throw StateError('Drive backup is not available in this configuration.');
+    }
+    isSyncingDrive = true;
+    driveErrorMessage = null;
+    driveStatusMessage = null;
+    notifyListeners();
+    try {
+      final manifest = await driveSync.backupNow(interactive: true);
+      if (manifest != null) {
+        lastBackupAt = manifest.exportedAt;
+        driveBackupEnabled = true;
+        driveStatusMessage = 'Backup complete.';
+      }
+      return manifest;
+    } catch (e) {
+      driveErrorMessage = e.toString();
+      rethrow;
+    } finally {
+      isSyncingDrive = false;
+      notifyListeners();
+    }
+  }
+
+  /// Checks metadata for an existing remote backup without downloading the DB.
+  Future<RemoteBackupInfo?> checkRemoteBackup() async {
+    final driveSync = _driveSync;
+    if (driveSync == null) {
+      throw StateError('Drive backup is not available in this configuration.');
+    }
+    isSyncingDrive = true;
+    driveErrorMessage = null;
+    driveStatusMessage = null;
+    notifyListeners();
+    try {
+      return await driveSync.checkRemoteBackup(interactive: true);
+    } catch (e) {
+      driveErrorMessage = e.toString();
+      rethrow;
+    } finally {
+      isSyncingDrive = false;
+      notifyListeners();
+    }
+  }
+
+  /// Restores the database from Google Drive and reloads profile/dashboard/sessions.
+  Future<BackupManifest> restoreFromDrive() async {
+    final driveSync = _driveSync;
+    if (driveSync == null) {
+      throw StateError('Drive backup is not available in this configuration.');
+    }
+    isSyncingDrive = true;
+    driveErrorMessage = null;
+    driveStatusMessage = null;
+    notifyListeners();
+    try {
+      final manifest = await driveSync.restoreFromDrive(interactive: true);
+      lastBackupAt = manifest.exportedAt;
+      driveBackupEnabled = true;
+      await fetchProfile();
+      await fetchDashboard();
+      await fetchSessions();
+      driveStatusMessage = 'Restore complete.';
+      return manifest;
+    } catch (e) {
+      driveErrorMessage = e.toString();
+      rethrow;
+    } finally {
+      isSyncingDrive = false;
+      notifyListeners();
     }
   }
 
@@ -490,6 +665,18 @@ class AppState extends ChangeNotifier {
       activeSession = null;
       await fetchDashboard();
       await fetchSessions();
+      // Non-blocking debounced background backup when Drive backup is enabled.
+      _driveSync?.schedulePostSessionBackup(
+        onCompleted: () async {
+          lastBackupAt = await _driveSync.getLastBackupAt();
+          driveStatusMessage = 'Backed up automatically.';
+          notifyListeners();
+        },
+        onError: (e) {
+          driveErrorMessage = 'Auto-backup failed: $e';
+          notifyListeners();
+        },
+      );
       return recap;
     } finally {
       _setLoading(false);
@@ -775,6 +962,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _voiceSub?.cancel();
+    _driveSync?.dispose();
     _voiceProvider.dispose();
     _audio.dispose();
     super.dispose();

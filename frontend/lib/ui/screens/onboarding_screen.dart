@@ -27,6 +27,38 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
+  Future<void> _signInAndRestore() async {
+    final appState = context.read<AppState>();
+    try {
+      final restored = await appState.signInAndCheckRestore();
+      if (!mounted) return;
+      if (restored) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(builder: (_) => const ConversationScreen()),
+        );
+        return;
+      }
+      final displayName = appState.googleAccountDisplayName?.trim();
+      if (displayName != null &&
+          displayName.isNotEmpty &&
+          _nameCtrl.text.trim().isEmpty) {
+        setState(() => _nameCtrl.text = displayName);
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Signed in! No previous backup found—complete your profile below.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Google sign-in failed: $e')),
+      );
+    }
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final interests = _interestsCtrl.text
@@ -58,7 +90,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isLoading = context.watch<AppState>().isLoading;
+    final appState = context.watch<AppState>();
+    final isLoading = appState.isLoading || appState.isSyncingDrive;
 
     return Scaffold(
       appBar: AppBar(
@@ -75,6 +108,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 Text(
                   'Set up your English speaking profile',
                   style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: isLoading ? null : _signInAndRestore,
+                  icon: const Icon(Icons.cloud_download_outlined),
+                  label: Text(
+                    appState.isSyncingDrive
+                        ? (appState.driveStatusMessage ??
+                              'Checking for your TalkingBud backup...')
+                        : 'Sign in with Google & Restore Backup',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Row(
+                  children: [
+                    Expanded(child: Divider()),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 12),
+                      child: Text('or create a new profile'),
+                    ),
+                    Expanded(child: Divider()),
+                  ],
                 ),
                 const SizedBox(height: 16),
                 TextFormField(

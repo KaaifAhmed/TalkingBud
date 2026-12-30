@@ -7,12 +7,17 @@ import 'core/config/ai_config.dart';
 import 'core/navigation/app_route_observer.dart';
 import 'core/theme/app_theme.dart';
 import 'data/repositories/sqlite_talking_bud_repository.dart';
+import 'services/drive_sync_adapter.dart';
+import 'services/google_auth_service.dart';
 import 'state/app_state.dart';
 import 'ui/screens/conversation_screen.dart';
 import 'ui/screens/onboarding_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final googleAuthService = GoogleAuthService();
+  await googleAuthService.initialize();
+  final driveSyncAdapter = DriveSyncAdapter(authService: googleAuthService);
   final repository = SqliteTalkingBudRepository();
   final voiceProvider =
       AiConfig.useMockVoiceProvider || !AiConfig.hasGeminiApiKey
@@ -24,6 +29,8 @@ void main() {
       create: (_) => AppState(
         repository: repository,
         voiceProvider: voiceProvider,
+        googleAuthService: googleAuthService,
+        driveSyncAdapter: driveSyncAdapter,
       ),
       child: const TalkingBudApp(),
     ),

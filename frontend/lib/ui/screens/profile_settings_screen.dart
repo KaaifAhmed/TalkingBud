@@ -74,6 +74,110 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     }
   }
 
+  Future<void> _connectDrive() async {
+    try {
+      await context.read<AppState>().connectDriveBackup();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Google Drive backup connected')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not connect Google Drive: $e')),
+      );
+    }
+  }
+
+  Future<void> _backupNow() async {
+    try {
+      final manifest = await context.read<AppState>().backupNow();
+      if (!mounted || manifest == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Backup saved to Google Drive')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Backup failed: $e')),
+      );
+    }
+  }
+
+  Future<void> _restoreFromDrive() async {
+    final appState = context.read<AppState>();
+    try {
+      final remote = await appState.checkRemoteBackup();
+      if (!mounted) return;
+      if (remote == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No TalkingBud backup found in Google Drive.'),
+          ),
+        );
+        return;
+      }
+
+      final localLastBackup = appState.lastBackupAt;
+      final remoteExported = remote.manifest.exportedAt;
+      final localIsNewer =
+          localLastBackup != null && localLastBackup.isAfter(remoteExported);
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(
+            localIsNewer
+                ? 'Local data may be newer'
+                : 'Restore from Google Drive?',
+          ),
+          content: Text(
+            'Remote backup date: ${_formatTimestamp(remoteExported)}\n'
+            '${localIsNewer ? 'Your last local backup is newer than this Drive snapshot. Restoring will replace your current local data.' : 'This will replace your local profile, history, and progress with the Drive backup.'}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Restore'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+
+      await appState.restoreFromDrive();
+      if (!mounted) return;
+      final refreshed = appState.learner;
+      setState(() {
+        _proficiencyLevel = refreshed?.proficiencyLevel ?? _proficiencyLevel;
+        _feedbackPreference =
+            refreshed?.feedbackPreference ?? _feedbackPreference;
+        _selectedAvatarId = refreshed?.selectedAvatarId ?? _selectedAvatarId;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Restored backup from Google Drive')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Restore failed: $e')),
+      );
+    }
+  }
+
+  String _formatTimestamp(DateTime dt) {
+    final local = dt.toLocal();
+    final month = local.month.toString().padLeft(2, '0');
+    final day = local.day.toString().padLeft(2, '0');
+    final hour = local.hour.toString().padLeft(2, '0');
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '${local.year}-$month-$day $hour:$minute';
+  }
+
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
@@ -147,7 +251,76 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             onPressed: appState.isLoading ? null : _save,
             child: const Text('Save Changes'),
           ),
+          const SizedBox(height: 24),
+          const Divider(),
           const SizedBox(height: 12),
+          Text(
+            'Google Drive Backup',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            appState.googleAccountEmail != null
+                ? 'Signed in as ${appState.googleAccountEmail}'
+                : 'Back up your profile, history, and recaps privately to your own Google Drive.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            appState.lastBackupAt != null
+                ? 'Last backed up: ${_formatTimestamp(appState.lastBackupAt!)}'
+                : 'Last backed up: Never',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          if (appState.driveErrorMessage != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              appState.driveErrorMessage!,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+          ] else if (appState.driveStatusMessage != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              appState.driveStatusMessage!,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+          const SizedBox(height: 12),
+          if (appState.isSyncingDrive)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: LinearProgressIndicator(),
+            ),
+          if (!appState.isDriveConnected)
+            OutlinedButton.icon(
+              onPressed: appState.isSyncingDrive ? null : _connectDrive,
+              icon: const Icon(Icons.cloud_outlined),
+              label: const Text('Sign in with Google / Connect Drive Backup'),
+            ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: appState.isSyncingDrive ? null : _backupNow,
+                  icon: const Icon(Icons.backup_outlined),
+                  label: const Text('Back up now'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed:
+                      appState.isSyncingDrive ? null : _restoreFromDrive,
+                  icon: const Icon(Icons.restore),
+                  label: const Text('Restore'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
           OutlinedButton.icon(
             onPressed: appState.isLoading ? null : _logout,
             icon: const Icon(Icons.logout),
