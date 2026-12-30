@@ -1,10 +1,10 @@
-# SpeechCoach: Program Description
+# TalkingBud: Program Description
 
 *Working draft v0.2*
 
 ## 1. Overview
 
-SpeechCoach is a language-learning companion for spoken English practice. A learner holds a live voice conversation with an AI partner about a chosen topic or scenario. The partner responds naturally to the learner's meaning and lightly, politely mentions selected language improvements without breaking the flow. A separate dashboard helps the learner reflect on longer-term progress.
+TalkingBud is a language-learning companion for spoken English practice. A learner holds a live voice conversation with an AI partner about a chosen topic or scenario. The partner responds naturally to the learner's meaning and lightly, politely mentions selected language improvements without breaking the flow. A separate dashboard helps the learner reflect on longer-term progress.
 
 The product is defined by this learner experience, not by a prescribed AI provider, model, transcription method, or voice-interaction transport.
 

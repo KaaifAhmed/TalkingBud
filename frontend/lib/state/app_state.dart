@@ -5,8 +5,8 @@ import 'package:flutter/foundation.dart';
 
 import '../ai/mock_voice_provider.dart';
 import '../ai/voice_conversation_provider.dart';
-import '../data/repositories/in_memory_speech_coach_repository.dart';
-import '../data/repositories/speech_coach_repository.dart';
+import '../data/repositories/in_memory_talking_bud_repository.dart';
+import '../data/repositories/talking_bud_repository.dart';
 import '../domain/conversation_manager.dart';
 import '../domain/ephemeral_session_manager.dart';
 import '../domain/profile_manager.dart';
@@ -22,10 +22,10 @@ import '../services/audio_service.dart';
 /// and provider-agnostic [VoiceConversationProvider] (Phase 1 local-first).
 class AppState extends ChangeNotifier {
   AppState({
-    SpeechCoachRepository? repository,
+    TalkingBudRepository? repository,
     VoiceConversationProvider? voiceProvider,
     AudioService? audioService,
-  }) : _repo = repository ?? InMemorySpeechCoachRepository(),
+  }) : _repo = repository ?? InMemoryTalkingBudRepository(),
        _voiceProvider = voiceProvider ?? MockVoiceProvider(),
        _audio = audioService ?? AudioService(),
        _ephemeral = EphemeralSessionManager() {
@@ -38,7 +38,7 @@ class AppState extends ChangeNotifier {
     _voiceSub = _voiceProvider.events.listen(_handleVoiceEvent);
   }
 
-  final SpeechCoachRepository _repo;
+  final TalkingBudRepository _repo;
   final VoiceConversationProvider _voiceProvider;
   final AudioService _audio;
   final EphemeralSessionManager _ephemeral;

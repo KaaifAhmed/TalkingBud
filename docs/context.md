@@ -1,4 +1,4 @@
-# SpeechCoach — Project Context & Progress
+# TalkingBud — Project Context & Progress
 
 > **About this document:** This is a concise, token-efficient context brief for AI assistants and developers joining the project. It summarizes current SDLC progress, core architectural decisions, and critical constraints, with links to detailed specs. Read this first before diving into individual documents.
 

@@ -1,7 +1,7 @@
 import 'package:uuid/uuid.dart';
 
 import '../ai/voice_conversation_provider.dart';
-import '../data/repositories/speech_coach_repository.dart';
+import '../data/repositories/talking_bud_repository.dart';
 import '../models/learner_profile.dart';
 import '../models/progress_dashboard.dart';
 
@@ -10,12 +10,12 @@ import '../models/progress_dashboard.dart';
 /// Ported from `backend/app/profile/service.py`.
 class ProfileManager {
   ProfileManager({
-    required SpeechCoachRepository repository,
+    required TalkingBudRepository repository,
     Uuid? uuid,
   }) : _repo = repository,
        _uuid = uuid ?? const Uuid();
 
-  final SpeechCoachRepository _repo;
+  final TalkingBudRepository _repo;
   final Uuid _uuid;
 
   Future<LearnerProfile?> getCurrentProfile() async {

@@ -1,4 +1,4 @@
-# SpeechCoach Solution Architecture (Monolith)
+# TalkingBud Solution Architecture (Monolith)
 
 **Version:** 0.4  
 **Status:** Phase 2 — Solution Design (Refined Modules & Diagrammatic Flows)  
@@ -6,7 +6,7 @@
 
 ## 1. Architectural Overview
 
-SpeechCoach uses a **modular client-server monolith architecture** with a **Flutter** mobile client, a **single modular backend server** split into **two high-cohesion, low-coupling modules** (**Profile Module** and **Conversation Module**), and an **infrastructure/provider layer** for SQL persistence and dual-mode AI/Voice (supporting both online Cloud AI APIs and local/self-hosted models such as Gemma 4).
+TalkingBud uses a **modular client-server monolith architecture** with a **Flutter** mobile client, a **single modular backend server** split into **two high-cohesion, low-coupling modules** (**Profile Module** and **Conversation Module**), and an **infrastructure/provider layer** for SQL persistence and dual-mode AI/Voice (supporting both online Cloud AI APIs and local/self-hosted models such as Gemma 4).
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐

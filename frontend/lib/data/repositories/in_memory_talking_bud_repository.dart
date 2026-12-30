@@ -1,7 +1,7 @@
-import 'speech_coach_repository.dart';
+import 'talking_bud_repository.dart';
 
-/// In-memory implementation of [SpeechCoachRepository] for fast offline tests.
-class InMemorySpeechCoachRepository implements SpeechCoachRepository {
+/// In-memory implementation of [TalkingBudRepository] for fast offline tests.
+class InMemoryTalkingBudRepository implements TalkingBudRepository {
   final Map<String, LearnerRecord> _learners = {};
   final Map<String, ProgressAggregateRecord> _progress = {};
   final Map<String, ConversationSessionRecord> _sessions = {};

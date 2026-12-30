@@ -85,27 +85,27 @@ Create `backend/.env` if needed:
 
 ```dotenv
 # Mock mode needs no API key and is useful for local UI/API development.
-SPEECHCOACH_VOICE_PROVIDER_MODE=mock
-SPEECHCOACH_JWT_SECRET=replace-with-a-long-random-development-secret
+TALKINGBUD_VOICE_PROVIDER_MODE=mock
+TALKINGBUD_JWT_SECRET=replace-with-a-long-random-development-secret
 
 # For Gemini Live cloud mode:
-# SPEECHCOACH_VOICE_PROVIDER_MODE=cloud
-# SPEECHCOACH_GEMINI_API_KEY=your-gemini-api-key
-# SPEECHCOACH_GEMINI_LIVE_MODEL=gemini-4-live
-# SPEECHCOACH_LLM_MODEL=gemini-3.5-flash-lite
+# TALKINGBUD_VOICE_PROVIDER_MODE=cloud
+# TALKINGBUD_GEMINI_API_KEY=your-gemini-api-key
+# TALKINGBUD_GEMINI_LIVE_MODEL=gemini-4-live
+# TALKINGBUD_LLM_MODEL=gemini-3.5-flash-lite
 ```
 
 Available settings:
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
-| `SPEECHCOACH_DATABASE_URL` | `sqlite:///./speechcoach.db` | SQLAlchemy database URL |
-| `SPEECHCOACH_VOICE_PROVIDER_MODE` | `cloud` | `mock`, `cloud`, or `local` |
-| `SPEECHCOACH_GEMINI_API_KEY` | empty | Gemini API credential |
-| `SPEECHCOACH_GEMINI_LIVE_MODEL` | `gemini-4-live` | Gemini Live model |
-| `SPEECHCOACH_LLM_MODEL` | `gemini-3.5-flash-lite` | Structured coaching model |
-| `SPEECHCOACH_JWT_SECRET` | development-only value | JWT signing secret |
-| `SPEECHCOACH_DEBUG_AUDIO_DUMP_DIR` | `audio_dumps` | WAV diagnostics directory, relative to `backend/` or absolute |
+| `TALKINGBUD_DATABASE_URL` | `sqlite:///./talkingbud.db` | SQLAlchemy database URL |
+| `TALKINGBUD_VOICE_PROVIDER_MODE` | `cloud` | `mock`, `cloud`, or `local` |
+| `TALKINGBUD_GEMINI_API_KEY` | empty | Gemini API credential |
+| `TALKINGBUD_GEMINI_LIVE_MODEL` | `gemini-4-live` | Gemini Live model |
+| `TALKINGBUD_LLM_MODEL` | `gemini-3.5-flash-lite` | Structured coaching model |
+| `TALKINGBUD_JWT_SECRET` | development-only value | JWT signing secret |
+| `TALKINGBUD_DEBUG_AUDIO_DUMP_DIR` | `audio_dumps` | WAV diagnostics directory, relative to `backend/` or absolute |
 
 The `local` provider mode is reserved and is not fully implemented. For local
 development, use `mock` until a local STT/LLM/TTS implementation is configured.
@@ -175,8 +175,8 @@ The WebSocket URL is derived automatically from `API_BASE_URL`, changing
 
 ## Cloud Gemini Live voice
 
-Set `SPEECHCOACH_VOICE_PROVIDER_MODE=cloud` and provide
-`SPEECHCOACH_GEMINI_API_KEY` in `backend/.env`.
+Set `TALKINGBUD_VOICE_PROVIDER_MODE=cloud` and provide
+`TALKINGBUD_GEMINI_API_KEY` in `backend/.env`.
 
 The cloud flow:
 
@@ -205,7 +205,7 @@ The backend can save Gemini greeting and response WAV files under
 `backend/audio_dumps/`:
 
 ```dotenv
-SPEECHCOACH_DEBUG_AUDIO_DUMP_DIR=audio_dumps
+TALKINGBUD_DEBUG_AUDIO_DUMP_DIR=audio_dumps
 ```
 
 Use an absolute path or a path relative to `backend/`. The conversation app bar
@@ -325,7 +325,7 @@ microphone audio is streamed for the active turn and is not the default
 persistent database payload. Debug WAV dumps are opt-in and may contain personal
 speech.
 
-Before deploying, change `SPEECHCOACH_JWT_SECRET`, restrict CORS origins,
+Before deploying, change `TALKINGBUD_JWT_SECRET`, restrict CORS origins,
 configure HTTPS/WSS, provide a persistent database, define retention and deletion
 rules, and review provider logging/data policies. Do not commit API keys or
 `.env` files.

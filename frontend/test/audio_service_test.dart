@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:speech_coach/services/audio_service.dart';
+import 'package:talking_bud/services/audio_service.dart';
 
 void main() {
   test('WAV source serves the complete file without byte ranges', () async {

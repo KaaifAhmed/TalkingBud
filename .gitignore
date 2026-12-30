@@ -22,3 +22,5 @@ pumpAndSettle*.db
 .flutter-plugins-dependencies
 .flutter-plugins
 /backend/audio_dumps/
+
+*.apps.googleusercontent.com.json

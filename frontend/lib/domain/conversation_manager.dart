@@ -1,7 +1,7 @@
 import 'package:uuid/uuid.dart';
 
 import '../ai/voice_conversation_provider.dart';
-import '../data/repositories/speech_coach_repository.dart';
+import '../data/repositories/talking_bud_repository.dart';
 import '../models/coaching_moment.dart';
 import '../models/conversation_recap.dart';
 import '../models/conversation_session_summary.dart';
@@ -26,7 +26,7 @@ class StartedSession {
 /// Ported from `backend/app/conversation/service.py`.
 class ConversationManager {
   ConversationManager({
-    required SpeechCoachRepository repository,
+    required TalkingBudRepository repository,
     required ProfileManager profileManager,
     required EphemeralSessionManager ephemeralSessionManager,
     Uuid? uuid,
@@ -35,7 +35,7 @@ class ConversationManager {
        _ephemeral = ephemeralSessionManager,
        _uuid = uuid ?? const Uuid();
 
-  final SpeechCoachRepository _repo;
+  final TalkingBudRepository _repo;
   final ProfileManager _profileManager;
   final EphemeralSessionManager _ephemeral;
   final Uuid _uuid;

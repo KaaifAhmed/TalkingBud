@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:speech_coach/ai/mock_voice_provider.dart';
-import 'package:speech_coach/ai/voice_conversation_provider.dart';
-import 'package:speech_coach/data/repositories/in_memory_speech_coach_repository.dart';
-import 'package:speech_coach/domain/coaching_filter.dart';
-import 'package:speech_coach/domain/conversation_manager.dart';
-import 'package:speech_coach/domain/ephemeral_session_manager.dart';
-import 'package:speech_coach/domain/profile_manager.dart';
+import 'package:talking_bud/ai/mock_voice_provider.dart';
+import 'package:talking_bud/ai/voice_conversation_provider.dart';
+import 'package:talking_bud/data/repositories/in_memory_talking_bud_repository.dart';
+import 'package:talking_bud/domain/coaching_filter.dart';
+import 'package:talking_bud/domain/conversation_manager.dart';
+import 'package:talking_bud/domain/ephemeral_session_manager.dart';
+import 'package:talking_bud/domain/profile_manager.dart';
 
 void main() {
   group('CoachingFilter', () {
@@ -102,14 +102,14 @@ void main() {
   });
 
   group('Local Profile & Conversation Lifecycle', () {
-    late InMemorySpeechCoachRepository repo;
+    late InMemoryTalkingBudRepository repo;
     late ProfileManager profileManager;
     late EphemeralSessionManager ephemeral;
     late ConversationManager conversationManager;
     late MockVoiceProvider provider;
 
     setUp(() {
-      repo = InMemorySpeechCoachRepository();
+      repo = InMemoryTalkingBudRepository();
       profileManager = ProfileManager(repository: repo);
       ephemeral = EphemeralSessionManager();
       conversationManager = ConversationManager(

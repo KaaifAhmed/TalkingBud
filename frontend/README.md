@@ -1,4 +1,4 @@
-# speech_coach
+# talking_bud
 
 A new Flutter project.
 

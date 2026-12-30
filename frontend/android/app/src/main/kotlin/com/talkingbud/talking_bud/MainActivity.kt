@@ -1,4 +1,4 @@
-package com.speechcoach.speech_coach
+package com.talkingbud.talking_bud
 
 import io.flutter.embedding.android.FlutterActivity
 

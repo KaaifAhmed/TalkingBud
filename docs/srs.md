@@ -1,4 +1,4 @@
-# SpeechCoach Software Requirements Specification
+# TalkingBud Software Requirements Specification
 
 **Version:** 0.2
 **Status:** Draft for Phase 1  
@@ -7,13 +7,13 @@
 
 ## 1. Purpose
 
-SpeechCoach enables self-directed learners to practise spoken English through live voice conversations with an AI partner. The AI responds to the learner's meaning and, when useful, gives brief, polite, level-appropriate language guidance without disrupting the conversation. Afterward, recap cards and a progress dashboard help learners reflect on their development.
+TalkingBud enables self-directed learners to practise spoken English through live voice conversations with an AI partner. The AI responds to the learner's meaning and, when useful, gives brief, polite, level-appropriate language guidance without disrupting the conversation. Afterward, recap cards and a progress dashboard help learners reflect on their development.
 
 This specification defines product behaviour and deliberately does not prescribe a particular AI vendor, model, speech-processing pipeline, transcript format, or voice-interaction protocol.
 
 ## 2. Problem Statement
 
-Learners often lack an available, low-pressure partner for meaningful spoken-English practice. Feedback received after an isolated recording can feel detached from the moment where learning happened, while constant corrections make speaking stressful. SpeechCoach must combine natural conversation with selective, supportive feedback and make longer-term progress visible without assuming that raw conversation content is retained.
+Learners often lack an available, low-pressure partner for meaningful spoken-English practice. Feedback received after an isolated recording can feel detached from the moment where learning happened, while constant corrections make speaking stressful. TalkingBud must combine natural conversation with selective, supportive feedback and make longer-term progress visible without assuming that raw conversation content is retained.
 
 ## 3. Product Goals
 

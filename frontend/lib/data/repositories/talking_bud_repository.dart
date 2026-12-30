@@ -177,7 +177,7 @@ class ConversationRecapRecord {
 }
 
 /// Abstraction over local persistence for the 5 derived TalkingBud entities.
-abstract class SpeechCoachRepository {
+abstract class TalkingBudRepository {
   Future<LearnerRecord?> getFirstLearner();
   Future<LearnerRecord?> getLearner(String learnerId);
   Future<void> saveLearner(LearnerRecord learner);

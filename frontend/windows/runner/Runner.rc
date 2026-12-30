@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.speechcoach" "\0"
-            VALUE "FileDescription", "speech_coach" "\0"
+            VALUE "CompanyName", "com.talkingbud" "\0"
+            VALUE "FileDescription", "talking_bud" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "speech_coach" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.speechcoach. All rights reserved." "\0"
-            VALUE "OriginalFilename", "speech_coach.exe" "\0"
-            VALUE "ProductName", "speech_coach" "\0"
+            VALUE "InternalName", "talking_bud" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 com.talkingbud. All rights reserved." "\0"
+            VALUE "OriginalFilename", "talking_bud.exe" "\0"
+            VALUE "ProductName", "talking_bud" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

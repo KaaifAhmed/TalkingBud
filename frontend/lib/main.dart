@@ -6,14 +6,14 @@ import 'ai/mock_voice_provider.dart';
 import 'core/config/ai_config.dart';
 import 'core/navigation/app_route_observer.dart';
 import 'core/theme/app_theme.dart';
-import 'data/repositories/sqlite_speech_coach_repository.dart';
+import 'data/repositories/sqlite_talking_bud_repository.dart';
 import 'state/app_state.dart';
 import 'ui/screens/conversation_screen.dart';
 import 'ui/screens/onboarding_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final repository = SqliteSpeechCoachRepository();
+  final repository = SqliteTalkingBudRepository();
   final voiceProvider =
       AiConfig.useMockVoiceProvider || !AiConfig.hasGeminiApiKey
           ? MockVoiceProvider()
@@ -25,13 +25,13 @@ void main() {
         repository: repository,
         voiceProvider: voiceProvider,
       ),
-      child: const SpeechCoachApp(),
+      child: const TalkingBudApp(),
     ),
   );
 }
 
-class SpeechCoachApp extends StatelessWidget {
-  const SpeechCoachApp({super.key});
+class TalkingBudApp extends StatelessWidget {
+  const TalkingBudApp({super.key});
 
   @override
   Widget build(BuildContext context) {

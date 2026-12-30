@@ -3,11 +3,11 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 
 import '../database/app_database.dart';
-import 'speech_coach_repository.dart';
+import 'talking_bud_repository.dart';
 
-/// SQLite implementation of [SpeechCoachRepository].
-class SqliteSpeechCoachRepository implements SpeechCoachRepository {
-  SqliteSpeechCoachRepository({Future<Database> Function()? openDatabase})
+/// SQLite implementation of [TalkingBudRepository].
+class SqliteTalkingBudRepository implements TalkingBudRepository {
+  SqliteTalkingBudRepository({Future<Database> Function()? openDatabase})
     : _openDatabase = openDatabase ?? AppDatabase.open;
 
   final Future<Database> Function() _openDatabase;
