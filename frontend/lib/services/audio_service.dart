@@ -24,6 +24,7 @@ class AudioService {
   final ValueNotifier<double> audioLevel = ValueNotifier<double>(0.0);
   ConcatenatingAudioSource? _livePlaylist;
   final BytesBuilder _livePrebuffer = BytesBuilder(copy: false);
+  Future<void> _liveQueue = Future<void>.value();
   bool _liveStreamStarted = false;
   static const int _initialPrebufferBytes = 9600; // ~200ms @ 24kHz PCM16 mono
 
@@ -111,48 +112,63 @@ class AudioService {
   Future<void> waitForPlayback() => _playbackQueue;
 
   /// Appends a live PCM16 24kHz mono chunk, starting playback once prebuffered.
+  ///
+  /// Serialized through [_liveQueue] so async setup never reorders chunks or
+  /// leaves early audio trapped in [_livePrebuffer] to play at the end.
   Future<void> appendLivePcmChunk(
     Uint8List pcmChunk, {
     void Function()? onPlaybackStarted,
-  }) async {
-    if (pcmChunk.isEmpty) return;
-    _livePrebuffer.add(pcmChunk);
-    audioLevel.value = _samplePcmRms(pcmChunk);
+  }) {
+    if (pcmChunk.isEmpty) return Future<void>.value();
+    final generation = _playbackGeneration;
+    _liveQueue = _liveQueue.then((_) async {
+      if (generation != _playbackGeneration) return;
+      _livePrebuffer.add(pcmChunk);
+      audioLevel.value = _samplePcmRms(pcmChunk);
 
-    if (!_liveStreamStarted && _livePrebuffer.length >= _initialPrebufferBytes) {
-      _liveStreamStarted = true;
-      final initialWav = _wrapPcmAsWav(_livePrebuffer.takeBytes());
-      final playlist = ConcatenatingAudioSource(
-        children: [BytesWavAudioSource(initialWav)],
-      );
-      _livePlaylist = playlist;
-      await _preparePlaybackSession();
-      await _audioPlayer.setAudioSource(playlist);
-      onPlaybackStarted?.call();
-      unawaited(_audioPlayer.play());
-    } else if (_liveStreamStarted && _livePlaylist != null) {
-      final chunkWav = _wrapPcmAsWav(pcmChunk);
-      _livePrebuffer.clear();
-      await _livePlaylist!.add(BytesWavAudioSource(chunkWav));
-    }
+      if (!_liveStreamStarted &&
+          _livePrebuffer.length >= _initialPrebufferBytes) {
+        _liveStreamStarted = true;
+        final initialWav = _wrapPcmAsWav(_livePrebuffer.takeBytes());
+        final playlist = ConcatenatingAudioSource(
+          children: [BytesWavAudioSource(initialWav)],
+        );
+        _livePlaylist = playlist;
+        await _preparePlaybackSession();
+        if (generation != _playbackGeneration) return;
+        await _audioPlayer.setAudioSource(playlist);
+        onPlaybackStarted?.call();
+        unawaited(_audioPlayer.play());
+      } else if (_liveStreamStarted && _livePlaylist != null) {
+        final chunkWav = _wrapPcmAsWav(_livePrebuffer.takeBytes());
+        await _livePlaylist!.add(BytesWavAudioSource(chunkWav));
+      }
+    }).catchError((Object _) {});
+    return _liveQueue;
   }
 
-  Future<void> finishLivePcmStream() async {
-    if (_livePrebuffer.isNotEmpty) {
-      final remainingWav = _wrapPcmAsWav(_livePrebuffer.takeBytes());
-      if (!_liveStreamStarted) {
-        _liveStreamStarted = true;
-        await playBytes(remainingWav);
-      } else if (_livePlaylist != null) {
-        await _livePlaylist!.add(BytesWavAudioSource(remainingWav));
+  Future<void> finishLivePcmStream() {
+    final generation = _playbackGeneration;
+    _liveQueue = _liveQueue.then((_) async {
+      if (generation != _playbackGeneration) return;
+      if (_livePrebuffer.isNotEmpty) {
+        final remainingWav = _wrapPcmAsWav(_livePrebuffer.takeBytes());
+        if (!_liveStreamStarted) {
+          _liveStreamStarted = true;
+          await playBytes(remainingWav);
+        } else if (_livePlaylist != null) {
+          await _livePlaylist!.add(BytesWavAudioSource(remainingWav));
+        }
       }
-    }
-    _liveStreamStarted = false;
-    _livePlaylist = null;
-    audioLevel.value = 0.0;
+      _liveStreamStarted = false;
+      _livePlaylist = null;
+      audioLevel.value = 0.0;
+    }).catchError((Object _) {});
+    return _liveQueue;
   }
 
   void resetLivePcmStream() {
+    _playbackGeneration++;
     _livePrebuffer.clear();
     _liveStreamStarted = false;
     _livePlaylist = null;

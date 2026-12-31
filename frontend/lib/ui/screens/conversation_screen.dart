@@ -233,12 +233,14 @@ class _ConversationScreenState extends State<ConversationScreen>
                   final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? false;
                   if (!appState.isLoading &&
                       isCurrentRoute &&
-                      appState.latestRecap == null) {
+                      appState.latestRecap == null &&
+                      appState.errorMessage == null) {
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (mounted &&
                           (ModalRoute.of(context)?.isCurrent ?? false) &&
                           appState.activeSession == null &&
                           appState.latestRecap == null &&
+                          appState.errorMessage == null &&
                           !appState.isLoading) {
                         appState.startSession().catchError((_) {});
                       }
@@ -249,7 +251,79 @@ class _ConversationScreenState extends State<ConversationScreen>
               )
             : Column(
                 children: [
-                  if (appState.errorMessage != null)
+                  if (appState.isOffline)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                      child: Card(
+                        elevation: 0,
+                        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.wifi_off_rounded,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  "You're offline. Check your connection and try again.",
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () => appState.retryConnection(),
+                                child: const Text('Retry'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (appState.isDailyLimitReached)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                      child: Card(
+                        elevation: 0,
+                        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.schedule_rounded,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  "You've reached today's practice limit. Come back tomorrow!",
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () => appState.clearErrorMessage(),
+                                child: const Text('OK'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (appState.errorMessage != null)
                     MaterialBanner(
                       content: Text(appState.errorMessage!),
                       actions: [
@@ -304,13 +378,17 @@ class _ConversationScreenState extends State<ConversationScreen>
                       targetId: id,
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(0, 20, 0, 32),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        CoachingHistoryButton(
-                          hasUnread: appState.hasUnreadCoaching,
+                  Stack(
+                    alignment: Alignment.topCenter,
+                    clipBehavior: Clip.none,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(0, 20, 0, 32),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            CoachingHistoryButton(
+                              hasUnread: appState.hasUnreadCoaching,
                           onPressed: () {
                             showModalBottomSheet<void>(
                               context: context,
@@ -360,6 +438,51 @@ class _ConversationScreenState extends State<ConversationScreen>
                         const SizedBox(width: 64),
                       ],
                     ),
+                  ),
+                      Positioned(
+                        top: -12,
+                        child: IgnorePointer(
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            child: appState.voiceHint == null
+                                ? const SizedBox.shrink()
+                                : Container(
+                                    key: ValueKey(appState.voiceHint),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .surfaceContainerHigh,
+                                      borderRadius: BorderRadius.circular(999),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.08),
+                                          blurRadius: 10,
+                                          offset: const Offset(0, 3),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Text(
+                                      appState.voiceHint!,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurface,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

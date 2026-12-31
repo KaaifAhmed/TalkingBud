@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -19,6 +21,7 @@ import '../models/progress_dashboard.dart';
 import '../services/audio_service.dart';
 import '../services/drive_sync_adapter.dart';
 import '../services/google_auth_service.dart';
+import '../services/token_broker_service.dart';
 
 /// Root application state wired exclusively to the local Domain/Logic Layer
 /// and provider-agnostic [VoiceConversationProvider] (Phase 1 local-first).
@@ -57,6 +60,11 @@ class AppState extends ChangeNotifier {
   final BytesBuilder _streamedAiAudio = BytesBuilder(copy: false);
   final List<Future<void>> _pendingCoachingSaves = [];
   bool _hasActiveAiTranscript = false;
+  Timer? _responseWatchdog;
+
+  static const int _minSpeechBytes = 11200; // ~350ms @ 16kHz PCM16 mono
+  static const double _minSpeechRms = 0.015;
+  static const Duration _aiResponseTimeout = Duration(seconds: 7);
 
   // Google Drive backup state
   bool isSyncingDrive = false;
@@ -80,6 +88,10 @@ class AppState extends ChangeNotifier {
   bool isStartingUserTurn = false;
   bool isSendingAttachedAudio = false;
   String? errorMessage;
+  bool isDailyLimitReached = false;
+  bool isOffline = false;
+  String? voiceHint;
+  Timer? _voiceHintTimer;
   Uint8List? _lastAiAudioBytes;
 
   bool get canReplayLastAiAudio =>
@@ -395,8 +407,16 @@ class AppState extends ChangeNotifier {
     try {
       sessions = await _conversationManager.listSessions(current.id);
       sessionsErrorMessage = null;
-    } catch (e) {
-      sessionsErrorMessage = 'Could not load previous conversations: $e';
+      debugPrint('Loaded ${sessions.length} session(s) for ${current.id}');
+    } catch (e, stack) {
+      debugPrint('fetchSessions failed (retrying once): $e\n$stack');
+      try {
+        sessions = await _conversationManager.listSessions(current.id);
+        sessionsErrorMessage = null;
+      } catch (retryError) {
+        sessionsErrorMessage =
+            'Could not load previous conversations: $retryError';
+      }
     }
     notifyListeners();
   }
@@ -424,9 +444,26 @@ class AppState extends ChangeNotifier {
     if (current == null) {
       throw StateError('Create a profile before starting a conversation.');
     }
+    _streamedAiAudio.clear();
+    _hasActiveAiTranscript = false;
+    latestRecap = null;
+    errorMessage = null;
+    isDailyLimitReached = false;
+    isOffline = false;
+
+    // Show the conversation screen immediately (avatar, waveform, empty
+    // transcript box) while the Live session connects in the background.
+    activeSession = const ActiveSessionState(
+      sessionId: 'pending',
+      topicOrScenario: 'Open conversation',
+      avatarState: AvatarState.processing,
+      connectionStatus: ConnectionStatus.connecting,
+      isAiSpeaking: false,
+      liveTranscript: [],
+      turnHistory: [],
+    );
     _setLoading(true);
     try {
-      _streamedAiAudio.clear();
       final started = await _conversationManager.startSession(
         learnerId: current.id,
         provider: _voiceProvider,
@@ -463,7 +500,6 @@ class AppState extends ChangeNotifier {
             : const [],
         lastAiReply: greetingText.isNotEmpty ? greetingText : null,
       );
-      latestRecap = null;
       errorMessage = null;
       notifyListeners();
 
@@ -471,8 +507,26 @@ class AppState extends ChangeNotifier {
         unawaited(_playAiAudio(greetingAudio, sessionSummary.id));
       }
     } catch (e) {
-      _setConnectionError();
-      errorMessage = e.toString();
+      activeSession = activeSession?.copyWith(
+        avatarState: AvatarState.idle,
+        isAiSpeaking: false,
+        connectionStatus: ConnectionStatus.error,
+      );
+      if (e is TokenBrokerRateLimitException ||
+          e.toString().toLowerCase().contains('daily session limit')) {
+        isDailyLimitReached = true;
+        isOffline = false;
+        errorMessage = null;
+      } else if (_isNetworkError(e)) {
+        isOffline = true;
+        isDailyLimitReached = false;
+        errorMessage = null;
+      } else {
+        isDailyLimitReached = false;
+        isOffline = false;
+        errorMessage = e.toString();
+      }
+      notifyListeners();
       rethrow;
     } finally {
       _setLoading(false);
@@ -482,7 +536,11 @@ class AppState extends ChangeNotifier {
   Future<void> retryConnection() async {
     final session = activeSession;
     final current = learner;
-    if (session == null || current == null) return;
+    if (current == null) return;
+    if (session == null || session.sessionId == 'pending') {
+      await startSession();
+      return;
+    }
     activeSession = session.copyWith(
       connectionStatus: ConnectionStatus.reconnecting,
     );
@@ -493,9 +551,15 @@ class AppState extends ChangeNotifier {
       activeSession = activeSession?.copyWith(
         connectionStatus: ConnectionStatus.connected,
       );
+      errorMessage = null;
       notifyListeners();
     } catch (_) {
-      _setConnectionError();
+      // If reconnecting the existing session fails, try starting a fresh session.
+      try {
+        await startSession();
+      } catch (_) {
+        _setConnectionError();
+      }
     }
   }
 
@@ -573,6 +637,25 @@ class AppState extends ChangeNotifier {
     await _audio.stopRecording();
     final currentSession = activeSession;
     if (currentSession?.sessionId != session.sessionId) return;
+
+    // Client-side duration & RMS speech gate (prevents accidental taps / silence).
+    final recordedBytes = _ephemeral.popAudioBuffer(session.sessionId);
+    if (recordedBytes.length < _minSpeechBytes ||
+        _hasLowSpeechEnergy(recordedBytes)) {
+      activeSession = currentSession!.copyWith(
+        isUserSpeaking: false,
+        isAiSpeaking: false,
+        avatarState: AvatarState.idle,
+        coachingMoments: [
+          ...currentSession.coachingMoments,
+          ...currentSession.queuedCoachingMoments,
+        ],
+        queuedCoachingMoments: const [],
+      );
+      showVoiceHint("Didn't catch that — try speaking closer");
+      return;
+    }
+
     // Flush queued coaching moments once user finishes speaking (FR-07, BR-03).
     activeSession = currentSession!.copyWith(
       isUserSpeaking: false,
@@ -587,16 +670,55 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       await _voiceProvider.endUserTurn();
+      _startResponseWatchdog(session.sessionId);
     } catch (e) {
+      _cancelResponseWatchdog();
       if (activeSession?.sessionId == session.sessionId) {
         activeSession = activeSession?.copyWith(
           isAiSpeaking: false,
           avatarState: AvatarState.idle,
         );
+        errorMessage = 'Could not finish turn: $e';
         notifyListeners();
       }
       rethrow;
     }
+  }
+
+  void _startResponseWatchdog(String sessionId) {
+    _responseWatchdog?.cancel();
+    _responseWatchdog = Timer(_aiResponseTimeout, () {
+      final current = activeSession;
+      if (current == null || current.sessionId != sessionId) return;
+      if (!current.isAiSpeaking && current.avatarState != AvatarState.processing) {
+        return;
+      }
+      activeSession = current.copyWith(
+        isAiSpeaking: false,
+        avatarState: AvatarState.idle,
+      );
+      showVoiceHint('No response received — tap to speak again');
+    });
+  }
+
+  void _cancelResponseWatchdog() {
+    _responseWatchdog?.cancel();
+    _responseWatchdog = null;
+  }
+
+  bool _hasLowSpeechEnergy(Uint8List pcm) {
+    if (pcm.length < 2) return true;
+    final data = ByteData.sublistView(pcm);
+    var sumSq = 0.0;
+    var count = 0;
+    for (var i = 0; i < pcm.length - 1; i += 2) {
+      final sample = data.getInt16(i, Endian.little) / 32768.0;
+      sumSq += sample * sample;
+      count++;
+    }
+    if (count == 0) return true;
+    final rms = math.sqrt(sumSq / count);
+    return rms < _minSpeechRms;
   }
 
   Future<void> sendAttachedAudio(Uint8List bytes) async {
@@ -674,11 +796,46 @@ class AppState extends ChangeNotifier {
       if (_pendingCoachingSaves.isNotEmpty) {
         await Future.wait(List<Future<void>>.from(_pendingCoachingSaves));
       }
-      final recap = await _conversationManager.endSession(
-        sessionId: session.sessionId,
-        learnerId: current.id,
-        aiRecap: aiRecap,
-      );
+      ConversationRecap recap;
+      try {
+        recap = await _conversationManager.endSession(
+          sessionId: session.sessionId,
+          learnerId: current.id,
+          aiRecap: aiRecap,
+        );
+      } catch (_) {
+        // Recover cleanly if the session was never persisted or was invalidated (Issue #5).
+        _ephemeral.discardSession(session.sessionId);
+        recap = ConversationRecap.empty(sessionId: session.sessionId);
+      }
+      // Guarantee any coaching moments shown in the live conversation or drawer
+      // are also present in the recap screen.
+      final inMemoryMoments = [
+        ...session.coachingMoments,
+        ...session.queuedCoachingMoments,
+      ];
+      if (!recap.isEmptySession && inMemoryMoments.isNotEmpty) {
+        final existingIds = recap.coachingMoments.map((m) => m.id).toSet();
+        final merged = [
+          ...recap.coachingMoments,
+          ...inMemoryMoments.where((m) => !existingIds.contains(m.id)),
+        ];
+        if (merged.length != recap.coachingMoments.length) {
+          recap = ConversationRecap(
+            sessionId: recap.sessionId,
+            summary: recap.summary,
+            strengths: recap.strengths,
+            focusAreas: recap.focusAreas,
+            coachingMoments: merged,
+            isFlagged: recap.isFlagged,
+            title: recap.title,
+            date: recap.date,
+            durationSeconds: recap.durationSeconds,
+            turnCount: recap.turnCount,
+            isEmptySession: recap.isEmptySession,
+          );
+        }
+      }
       latestRecap = recap;
       activeSession = null;
       await fetchDashboard();
@@ -764,6 +921,7 @@ class AppState extends ChangeNotifier {
         notifyListeners();
         break;
       case 'ai_transcript_chunk':
+        _cancelResponseWatchdog();
         final chunkText = event.text ?? '';
         if (chunkText.isEmpty) return;
         final updatedTranscript = [...session.liveTranscript];
@@ -782,6 +940,7 @@ class AppState extends ChangeNotifier {
         notifyListeners();
         break;
       case 'ai_response':
+        _cancelResponseWatchdog();
         final replyText = event.text ?? '';
         final streamedPcm = event.audioStreamComplete
             ? _streamedAiAudio.takeBytes()
@@ -829,6 +988,7 @@ class AppState extends ChangeNotifier {
         }
         break;
       case 'ai_audio_chunk':
+        _cancelResponseWatchdog();
         final chunk = event.pcmChunk;
         if (chunk == null || chunk.isEmpty) return;
         _streamedAiAudio.add(chunk);
@@ -974,13 +1134,42 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void showVoiceHint(
+    String message, {
+    Duration duration = const Duration(milliseconds: 3500),
+  }) {
+    _voiceHintTimer?.cancel();
+    voiceHint = message;
+    notifyListeners();
+    _voiceHintTimer = Timer(duration, () {
+      if (voiceHint == message) {
+        voiceHint = null;
+        notifyListeners();
+      }
+    });
+  }
+
+  bool _isNetworkError(Object error) {
+    if (error is SocketException) return true;
+    final msg = error.toString().toLowerCase();
+    return msg.contains('failed host lookup') ||
+        msg.contains('network is unreachable') ||
+        msg.contains('socketexception') ||
+        msg.contains('connection refused') ||
+        msg.contains('no address associated');
+  }
+
   void clearErrorMessage() {
     errorMessage = null;
+    isDailyLimitReached = false;
+    isOffline = false;
     notifyListeners();
   }
 
   @override
   void dispose() {
+    _cancelResponseWatchdog();
+    _voiceHintTimer?.cancel();
     _voiceSub?.cancel();
     _driveSync?.dispose();
     _voiceProvider.dispose();

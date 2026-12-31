@@ -12,6 +12,7 @@ class AppDatabase {
   static const String _dbName = 'talkingbud.db';
 
   static Database? _instance;
+  static Future<Database>? _openingFuture;
 
   static Future<String> databasePath() async {
     final dbPath = await getDatabasesPath();
@@ -22,21 +23,32 @@ class AppDatabase {
     if (_instance != null && _instance!.isOpen) {
       return _instance!;
     }
-    final fullPath = await databasePath();
-    _instance = await openDatabase(
-      fullPath,
-      version: schemaVersion,
-      onConfigure: (db) async {
-        await db.execute('PRAGMA foreign_keys = ON');
-      },
-      onCreate: (db, version) async {
-        await _createSchemaV1(db);
-      },
-      onUpgrade: (db, oldVersion, newVersion) async {
-        // Future schema migrations go here.
-      },
-    );
-    return _instance!;
+    if (_openingFuture != null) {
+      return _openingFuture!;
+    }
+    _openingFuture = () async {
+      final fullPath = await databasePath();
+      final db = await openDatabase(
+        fullPath,
+        version: schemaVersion,
+        onConfigure: (db) async {
+          await db.execute('PRAGMA foreign_keys = ON');
+        },
+        onCreate: (db, version) async {
+          await _createSchemaV1(db);
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          // Future schema migrations go here.
+        },
+      );
+      _instance = db;
+      return db;
+    }();
+    try {
+      return await _openingFuture!;
+    } finally {
+      _openingFuture = null;
+    }
   }
 
   /// Flushes WAL pages into the main database file before reading bytes.

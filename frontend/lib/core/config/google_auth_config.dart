@@ -3,7 +3,7 @@
 /// Example:
 /// ```bash
 /// flutter run \
-///   --dart-define=GEMINI_API_KEY=... \
+///   --dart-define=TOKEN_BROKER_URL=https://<worker>.workers.dev \
 ///   --dart-define=GOOGLE_WEB_CLIENT_ID=YOUR_WEB_CLIENT_ID.apps.googleusercontent.com
 /// ```
 class GoogleAuthConfig {

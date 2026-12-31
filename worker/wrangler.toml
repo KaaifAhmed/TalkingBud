@@ -2,10 +2,13 @@ name = "talkingbud-token-broker"
 main = "src/index.ts"
 compatibility_date = "2025-01-01"
 
+# ...
 [vars]
+DAILY_SESSION_LIMIT = "2"
 GEMINI_LIVE_MODEL = "models/gemini-4-live"
-DAILY_SESSION_LIMIT = "20"
 MIN_APP_VERSION = "1.0.0"
+# ...
+
 
 [[d1_databases]]
 binding = "DB"

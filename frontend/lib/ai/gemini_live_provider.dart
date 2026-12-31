@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../core/config/ai_config.dart';
@@ -12,9 +12,7 @@ import 'voice_conversation_provider.dart';
 /// Direct client-to-Gemini Live WebSocket provider authenticated via
 /// short-lived ephemeral tokens minted by the Cloudflare Worker token-broker.
 class GeminiLiveProvider implements VoiceConversationProvider {
-  GeminiLiveProvider({
-    required TokenBrokerService tokenBroker,
-  }) : _tokenBroker = tokenBroker;
+  GeminiLiveProvider({required this._tokenBroker});
 
   final TokenBrokerService _tokenBroker;
   String _model = AiConfig.geminiLiveModel;
@@ -26,8 +24,14 @@ class GeminiLiveProvider implements VoiceConversationProvider {
   StreamSubscription<dynamic>? _sub;
   bool _connected = false;
   bool _activityActive = false;
+  bool _paused = false;
+  String? _resumptionHandle;
+  LearnerContext? _learner;
+  Timer? _idleTimer;
   StringBuffer _pendingAiText = StringBuffer();
   Completer<AiRecapSummary?>? _recapCompleter;
+
+  static const Duration _idleCloseTimeout = Duration(seconds: 95);
 
   @override
   Stream<TurnEvent> get events => _eventsController.stream;
@@ -97,6 +101,11 @@ class GeminiLiveProvider implements VoiceConversationProvider {
   }
 
   Future<void> _connect(LearnerContext learner) async {
+    _learner = learner;
+    _paused = false;
+    _cancelIdleTimer();
+    await _closeSocketOnly();
+
     final sessionToken = await _tokenBroker.fetchSessionToken(
       interactive: true,
     );
@@ -107,15 +116,19 @@ class GeminiLiveProvider implements VoiceConversationProvider {
 
     try {
       await channel.ready;
-    } catch (e) {
+    } catch (error, stackTrace) {
       _connected = false;
+      debugPrint('Gemini socket connection error: $error');
+      debugPrint('Gemini socket connection stack trace: $stackTrace');
       rethrow;
     }
 
     _connected = true;
     _sub = channel.stream.listen(
       _handleIncomingMessage,
-      onError: (Object error) {
+      onError: (Object error, StackTrace stackTrace) {
+        debugPrint('Gemini socket stream error: $error');
+        debugPrint('Gemini socket stream stack trace: $stackTrace');
         _eventsController.add(
           TurnEvent(type: 'error', errorMessage: error.toString()),
         );
@@ -124,7 +137,20 @@ class GeminiLiveProvider implements VoiceConversationProvider {
         final code = _channel?.closeCode;
         final reason = _channel?.closeReason;
         _connected = false;
-        if (code != null && code != 1000) {
+        _cancelIdleTimer();
+        // Treat 1000 (proactive idle close) and 1008 (server inactivity close)
+        // as a normal pause so the session stays intact for seamless resume.
+        if (code == 1000 ||
+            (code == 1008 &&
+                (reason?.toLowerCase().contains('inactiv') ?? true))) {
+          _paused = true;
+          return;
+        }
+        if (code != null) {
+          debugPrint(
+            'Gemini socket closed unexpectedly '
+            '(code: $code, reason: ${reason ?? "none"})',
+          );
           _eventsController.add(
             TurnEvent(
               type: 'error',
@@ -163,6 +189,9 @@ class GeminiLiveProvider implements VoiceConversationProvider {
         },
         'inputAudioTranscription': {},
         'outputAudioTranscription': {},
+        'sessionResumption': {
+          if (_resumptionHandle != null) 'handle': _resumptionHandle,
+        },
         'realtimeInputConfig': {
           'automaticActivityDetection': {'disabled': true},
         },
@@ -171,8 +200,7 @@ class GeminiLiveProvider implements VoiceConversationProvider {
             'functionDeclarations': [
               {
                 'name': 'report_coaching_moment',
-                'description':
-                    'Report at most one gentle, high-value coaching moment for the learner\'s latest utterance. Do not speak the JSON aloud.',
+                'description': 'Report at most one gentle, high-value coaching moment for the learner\'s latest utterance. Do not speak the JSON aloud.',
                 'parameters': {
                   'type': 'OBJECT',
                   'properties': {
@@ -199,8 +227,7 @@ class GeminiLiveProvider implements VoiceConversationProvider {
                     },
                     'suggestedText': {
                       'type': 'STRING',
-                      'description':
-                          'Corrected sentence with the changed part in *asterisks*.',
+                      'description': 'Corrected sentence with the changed part in *asterisks*.',
                     },
                     'confidence': {
                       'type': 'NUMBER',
@@ -219,8 +246,7 @@ class GeminiLiveProvider implements VoiceConversationProvider {
               },
               {
                 'name': 'submit_session_recap',
-                'description':
-                    'Submit a short end-of-session review with title, positiveObservation, and nextFocus.',
+                'description': 'Submit a short end-of-session review with title, positiveObservation, and nextFocus.',
                 'parameters': {
                   'type': 'OBJECT',
                   'properties': {
@@ -230,13 +256,11 @@ class GeminiLiveProvider implements VoiceConversationProvider {
                     },
                     'positiveObservation': {
                       'type': 'STRING',
-                      'description':
-                          'Specific, encouraging 1-2 sentence observation of what the learner did well.',
+                      'description': 'Specific, encouraging 1-2 sentence observation of what the learner did well.',
                     },
                     'nextFocus': {
                       'type': 'STRING',
-                      'description':
-                          'One clear, actionable focus area for the next conversation.',
+                      'description': 'One clear, actionable focus area for the next conversation.',
                     },
                   },
                   'required': ['title', 'positiveObservation', 'nextFocus'],
@@ -256,7 +280,14 @@ class GeminiLiveProvider implements VoiceConversationProvider {
 
   @override
   void sendAudioChunk(Uint8List chunk) {
-    if (!_connected || _channel == null || chunk.isEmpty) return;
+    if (chunk.isEmpty) return;
+    _cancelIdleTimer();
+    if (!_connected && _paused && _learner != null) {
+      // Transparently resume with a fresh ephemeral token and saved handle.
+      unawaited(_connect(_learner!));
+      return;
+    }
+    if (!_connected || _channel == null) return;
     if (!_activityActive) {
       _activityActive = true;
       _sendJson({
@@ -341,8 +372,7 @@ class GeminiLiveProvider implements VoiceConversationProvider {
             'role': 'user',
             'parts': [
               {
-                'text':
-                    'Give me a short, friendly prompt to keep our conversation going.',
+                'text': 'Give me a short, friendly prompt to keep our conversation going.',
               },
             ],
           },
@@ -353,13 +383,48 @@ class GeminiLiveProvider implements VoiceConversationProvider {
   }
 
   void _handleIncomingMessage(dynamic raw) {
-    if (raw is! String && raw is! List<int>) return;
-    final text = raw is String ? raw : utf8.decode(raw);
+    if (raw is! String && raw is! List<int>) {
+      debugPrint(
+        'Gemini socket received unsupported message type: ${raw.runtimeType}',
+      );
+      return;
+    }
+    String text;
+    try {
+      text = raw is String ? raw : utf8.decode(raw);
+    } catch (error, stackTrace) {
+      debugPrint('Gemini socket returned invalid text data: $error');
+      debugPrint('Gemini socket text decode stack trace: $stackTrace');
+      return;
+    }
     Map<String, dynamic> json;
     try {
       json = jsonDecode(text) as Map<String, dynamic>;
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('Gemini socket returned invalid JSON: $error');
+      debugPrint('Gemini socket invalid JSON payload: $text');
+      debugPrint('Gemini socket JSON decode stack trace: $stackTrace');
       return;
+    }
+
+    final errorPayload = json['error'];
+    if (errorPayload != null) {
+      final errorText = errorPayload is Map<String, dynamic>
+          ? jsonEncode(errorPayload)
+          : errorPayload.toString();
+      debugPrint('Gemini socket returned error: $errorText');
+      _eventsController.add(TurnEvent(type: 'error', errorMessage: errorText));
+      return;
+    }
+
+    // Save latest resumable sessionResumption handle in memory.
+    final resumptionUpdate =
+        json['sessionResumptionUpdate'] as Map<String, dynamic>?;
+    if (resumptionUpdate != null && resumptionUpdate['resumable'] == true) {
+      final newHandle = resumptionUpdate['newHandle']?.toString();
+      if (newHandle != null && newHandle.isNotEmpty) {
+        _resumptionHandle = newHandle;
+      }
     }
 
     // Handle in-band coaching tool calls from the same Gemini Live session.
@@ -398,8 +463,9 @@ class GeminiLiveProvider implements VoiceConversationProvider {
             recapCompleter.complete(
               AiRecapSummary(
                 title: args['title']?.toString().trim(),
-                positiveObservation:
-                    args['positiveObservation']?.toString().trim(),
+                positiveObservation: args['positiveObservation']
+                    ?.toString()
+                    .trim(),
                 nextFocus: args['nextFocus']?.toString().trim(),
               ),
             );
@@ -409,7 +475,13 @@ class GeminiLiveProvider implements VoiceConversationProvider {
           responses.add({
             'id': id,
             'name': name,
-            'response': {'result': 'recorded'},
+            'response': {
+              'result': 'recorded',
+              if (name == 'report_coaching_moment')
+                'instruction':
+                    'Do not repeat or rephrase your previous spoken response.',
+            },
+            if (name == 'report_coaching_moment') 'scheduling': 'SILENT',
           });
         }
       }
@@ -467,21 +539,58 @@ class GeminiLiveProvider implements VoiceConversationProvider {
           audioStreamComplete: true,
         ),
       );
+      _startIdleTimer();
+    }
+  }
+
+  void _startIdleTimer() {
+    _idleTimer?.cancel();
+    _idleTimer = Timer(_idleCloseTimeout, () {
+      if (!_connected || _activityActive) return;
+      _paused = true;
+      unawaited(_closeSocketOnly(normalClosure: true));
+    });
+  }
+
+  void _cancelIdleTimer() {
+    _idleTimer?.cancel();
+    _idleTimer = null;
+  }
+
+  Future<void> _closeSocketOnly({bool normalClosure = false}) async {
+    _connected = false;
+    _activityActive = false;
+    _cancelIdleTimer();
+    final sub = _sub;
+    _sub = null;
+    final channel = _channel;
+    _channel = null;
+    await sub?.cancel();
+    try {
+      await channel?.sink.close(normalClosure ? 1000 : null);
+    } catch (error, stackTrace) {
+      debugPrint('Gemini socket close error: $error');
+      debugPrint('Gemini socket close stack trace: $stackTrace');
     }
   }
 
   void _sendJson(Map<String, dynamic> payload) {
-    _channel?.sink.add(jsonEncode(payload));
+    try {
+      _channel?.sink.add(jsonEncode(payload));
+    } catch (error, stackTrace) {
+      debugPrint('Gemini socket send error: $error');
+      debugPrint('Gemini socket send stack trace: $stackTrace');
+      _eventsController.add(
+        TurnEvent(type: 'error', errorMessage: error.toString()),
+      );
+    }
   }
 
   @override
   Future<void> close() async {
-    _connected = false;
-    _activityActive = false;
-    await _sub?.cancel();
-    _sub = null;
-    await _channel?.sink.close();
-    _channel = null;
+    _paused = false;
+    _resumptionHandle = null;
+    await _closeSocketOnly(normalClosure: true);
   }
 
   @override
