@@ -1,20 +1,18 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_spacing.dart';
+import '../../shared/widgets/companion/companion_personality.dart';
+import '../../shared/widgets/companion/companion_state.dart';
+import '../../shared/widgets/companion/conversation_companion.dart';
 import '../../state/app_state.dart';
 import '../widgets/interactive_avatar_picker.dart';
 import 'conversation_screen.dart';
 
-/// 4-step Onboarding & Login Wizard (Phase 2).
+/// Upgraded 4-step Material 3 Onboarding & Login Wizard.
 ///
-/// 1. Welcome / Auth Choice (Sign in & auto-restore, or create new account)
-/// 2. Learner Details (name, native language, proficiency, interests chips)
-/// 3. AI Companion & Coaching Config (InteractiveAvatarPicker + feedback pref)
-/// 4. Cloud Backup Opt-In (Connect Google Drive or Skip for now)
+/// All primary and secondary actions are pinned to the bottom thumb zone.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -35,6 +33,57 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     'Books',
   ];
 
+  static const List<({String value, String label, String description})>
+  _proficiencyOptions = [
+    (
+      value: 'beginner',
+      label: 'Beginner',
+      description: 'Simple words and short everyday sentences',
+    ),
+    (
+      value: 'elementary',
+      label: 'Elementary',
+      description: 'Comfortable with basic phrases and questions',
+    ),
+    (
+      value: 'intermediate',
+      label: 'Intermediate',
+      description: 'Can hold casual chats with occasional pauses',
+    ),
+    (
+      value: 'upper_intermediate',
+      label: 'Upper Intermediate',
+      description: 'Speaks smoothly, refining nuance and flow',
+    ),
+  ];
+
+  static const List<
+    ({String value, String label, String description, IconData icon})
+  >
+  _feedbackOptions = [
+    (
+      value: 'minimal',
+      label: 'Minimal',
+      description:
+          'Only flags major grammar or clarity issues every few turns so you stay in flow.',
+      icon: Icons.spa_outlined,
+    ),
+    (
+      value: 'balanced',
+      label: 'Balanced',
+      description:
+          'Gentle corrections and helpful tips at a steady pace. Best for most learners.',
+      icon: Icons.tune_rounded,
+    ),
+    (
+      value: 'detailed',
+      label: 'Detailed',
+      description:
+          'More frequent tips on grammar, vocabulary, and natural phrasing after each turn.',
+      icon: Icons.auto_awesome_outlined,
+    ),
+  ];
+
   int _step = 0;
 
   final _detailsFormKey = GlobalKey<FormState>();
@@ -45,27 +94,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   String _proficiencyLevel = 'intermediate';
   String _feedbackPreference = 'balanced';
   String _selectedAvatarId = 'avatar_1';
-  final AudioPlayer _previewPlayer = AudioPlayer();
 
   @override
   void dispose() {
-    unawaited(_previewPlayer.dispose());
     _nameCtrl.dispose();
     _nativeLangCtrl.dispose();
     super.dispose();
-  }
-
-  Future<void> _previewAvatarVoice(String avatarId) async {
-    try {
-      await _previewPlayer.stop();
-      await _previewPlayer.setAsset('assets/voice_previews/$avatarId.wav');
-      await _previewPlayer.play();
-    } on PlayerException catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Voice preview unavailable: ${error.message}')),
-      );
-    }
   }
 
   Future<void> _signInAndRestore() async {
@@ -95,8 +129,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       setState(() => _step = 1);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Google sign-in failed: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Google sign-in failed: $e')),
+      );
     }
   }
 
@@ -120,7 +155,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text('Profile created, but Drive backup skipped: $e'),
+                content: Text(
+                  'Profile created, but Drive backup skipped: $e',
+                ),
               ),
             );
           }
@@ -133,9 +170,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not create profile: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not create profile: $e')),
+      );
     }
   }
 
@@ -154,17 +191,47 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
+  InputDecoration _inputDecoration({
+    required String label,
+    required String hint,
+    required IconData icon,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      prefixIcon: Icon(icon, color: AppColors.primary),
+      filled: true,
+      fillColor: AppColors.surface,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
+        borderSide: const BorderSide(color: AppColors.sand),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
+        borderSide: const BorderSide(color: AppColors.sand),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.6),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
     final isBusy = appState.isLoading || appState.isSyncingDrive;
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
+        backgroundColor: AppColors.background,
+        elevation: 0,
+        centerTitle: true,
         title: Image.asset('assets/logo-light.png', height: 28),
         leading: _step > 0
             ? IconButton(
-                icon: const Icon(Icons.arrow_back),
+                icon: const Icon(Icons.arrow_back_rounded),
                 onPressed: isBusy ? null : _prevStep,
               )
             : null,
@@ -174,36 +241,61 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           children: [
             if (_step > 0)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.xxl,
+                  AppSpacing.sm,
+                  AppSpacing.xxl,
+                  AppSpacing.sm,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Step ${_step + 1} of $_totalSteps',
-                      style: Theme.of(context).textTheme.labelMedium
-                          ?.copyWith(color: AppColors.textSecondary),
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
                     ),
-                    const SizedBox(height: 6),
-                    LinearProgressIndicator(
-                      value: (_step + 1) / _totalSteps,
-                      borderRadius: BorderRadius.circular(8),
+                    const SizedBox(height: AppSpacing.sm),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(
+                        AppSpacing.radiusPill,
+                      ),
+                      child: LinearProgressIndicator(
+                        value: (_step + 1) / _totalSteps,
+                        minHeight: 6,
+                        backgroundColor: AppColors.sand,
+                        color: AppColors.primary,
+                      ),
                     ),
                   ],
                 ),
               ),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
+                padding: AppSpacing.screenPadding,
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 220),
+                  duration: const Duration(milliseconds: 240),
                   child: switch (_step) {
-                    0 => _buildWelcomeStep(appState, isBusy),
-                    1 => _buildLearnerDetailsStep(),
-                    2 => _buildCompanionStep(),
-                    _ => _buildBackupOptInStep(appState, isBusy),
+                    0 => _buildWelcomeContent(),
+                    1 => _buildLearnerDetailsContent(),
+                    2 => _buildCompanionContent(),
+                    _ => _buildBackupOptInContent(),
                   },
                 ),
               ),
+            ),
+            Container(
+              padding: AppSpacing.bottomBarPadding,
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                border: Border(
+                  top: BorderSide(
+                    color: AppColors.sand.withValues(alpha: 0.7),
+                  ),
+                ),
+              ),
+              child: _buildBottomActions(appState, isBusy),
             ),
           ],
         ),
@@ -211,60 +303,42 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _buildWelcomeStep(AppState appState, bool isBusy) {
+  Widget _buildWelcomeContent() {
     return Column(
       key: const ValueKey('onboarding-step-welcome'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 24),
-        const Icon(
-          Icons.record_voice_over_rounded,
-          size: 56,
-          color: AppColors.primary,
+        const SizedBox(height: AppSpacing.xl),
+        Center(
+          child: ConversationCompanion(
+            state: ConversationState.idle,
+            audioLevel: 0.25,
+            size: 168,
+            personality: CompanionPersonality.forAvatar(_selectedAvatarId),
+          ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppSpacing.xxl),
         Text(
           'Welcome to TalkingBud',
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+          style: Theme.of(context).textTheme.headlineLarge?.copyWith(
             fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         Text(
           'Practice natural spoken English with gentle, real-time coaching.',
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: AppColors.textSecondary),
-        ),
-        const SizedBox(height: 40),
-        FilledButton(
-          onPressed: isBusy ? null : () => setState(() => _step = 1),
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-          ),
-          child: const Text('Create a new account'),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: isBusy ? null : _signInAndRestore,
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-          ),
-          icon: const Icon(Icons.login),
-          label: Text(
-            appState.isSyncingDrive
-                ? (appState.driveStatusMessage ??
-                      'Checking for your TalkingBud backup...')
-                : 'I already have an account',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: AppColors.textSecondary,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildLearnerDetailsStep() {
+  Widget _buildLearnerDetailsContent() {
     return Form(
       key: _detailsFormKey,
       child: Column(
@@ -273,58 +347,81 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         children: [
           Text(
             'Tell us about yourself',
-            style: Theme.of(context).textTheme.headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'This helps your companion personalize topics and coaching.',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xl),
           TextFormField(
             controller: _nameCtrl,
-            decoration: const InputDecoration(labelText: 'Your Name'),
+            textInputAction: TextInputAction.next,
+            decoration: _inputDecoration(
+              label: 'Your Name',
+              hint: 'e.g., Ayesha or Ali',
+              icon: Icons.person_outline_rounded,
+            ),
             validator: (v) => (v == null || v.trim().isEmpty)
                 ? 'Please enter your name'
                 : null,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.lg),
           TextFormField(
             controller: _nativeLangCtrl,
-            decoration: const InputDecoration(labelText: 'Native Language'),
+            textInputAction: TextInputAction.done,
+            decoration: _inputDecoration(
+              label: 'Native Language',
+              hint: 'e.g., Urdu, Spanish, Arabic',
+              icon: Icons.translate_rounded,
+            ),
             validator: (v) => (v == null || v.trim().isEmpty)
                 ? 'Please enter your native language'
                 : null,
           ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            initialValue: _proficiencyLevel,
-            decoration: const InputDecoration(labelText: 'Proficiency Level'),
-            items: const [
-              DropdownMenuItem(value: 'beginner', child: Text('Beginner')),
-              DropdownMenuItem(value: 'elementary', child: Text('Elementary')),
-              DropdownMenuItem(
-                value: 'intermediate',
-                child: Text('Intermediate'),
-              ),
-              DropdownMenuItem(
-                value: 'upper_intermediate',
-                child: Text('Upper Intermediate'),
-              ),
-            ],
-            onChanged: (v) =>
-                setState(() => _proficiencyLevel = v ?? 'intermediate'),
+          const SizedBox(height: AppSpacing.xl),
+          Text(
+            'Current English level',
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.sm),
+          ..._proficiencyOptions.map((option) {
+            final selected = _proficiencyLevel == option.value;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: _SelectableOptionCard(
+                title: option.label,
+                description: option.description,
+                selected: selected,
+                onTap: () => setState(() => _proficiencyLevel = option.value),
+              ),
+            );
+          }),
+          const SizedBox(height: AppSpacing.md),
           Text(
             'Interests (optional)',
-            style: Theme.of(context).textTheme.titleSmall,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             children: _suggestedInterests.map((interest) {
               final selected = _selectedInterests.contains(interest);
               return FilterChip(
                 label: Text(interest),
                 selected: selected,
+                selectedColor: AppColors.surfaceBrand,
+                checkmarkColor: AppColors.primary,
                 onSelected: (value) {
                   setState(() {
                     if (value) {
@@ -337,116 +434,266 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               );
             }).toList(),
           ),
-          const SizedBox(height: 28),
-          FilledButton(
-            onPressed: _nextStep,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-            ),
-            child: const Text('Continue'),
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildCompanionStep() {
+  Widget _buildCompanionContent() {
     return Column(
       key: const ValueKey('onboarding-step-companion'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           'Choose your speaking partner',
-          style: Theme.of(context).textTheme.headlineSmall
-              ?.copyWith(fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.xs),
         Text(
-          'Swipe to compare companions and tap one to preview their voice and animation.',
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: AppColors.textSecondary),
+          'Swipe to compare companions and tap one to preview their animation.',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: AppColors.textSecondary,
+          ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.lg),
         InteractiveAvatarPicker(
           selectedAvatarId: _selectedAvatarId,
           onSelected: (id) => setState(() => _selectedAvatarId = id),
-          onPreviewVoice: _previewAvatarVoice,
         ),
-        const SizedBox(height: 20),
-        DropdownButtonFormField<String>(
-          initialValue: _feedbackPreference,
-          decoration: const InputDecoration(labelText: 'Feedback Preference'),
-          items: const [
-            DropdownMenuItem(value: 'minimal', child: Text('Minimal')),
-            DropdownMenuItem(value: 'balanced', child: Text('Balanced')),
-            DropdownMenuItem(value: 'detailed', child: Text('Detailed')),
-          ],
-          onChanged: (v) =>
-              setState(() => _feedbackPreference = v ?? 'balanced'),
-        ),
-        const SizedBox(height: 28),
-        FilledButton(
-          onPressed: _nextStep,
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 16),
+        const SizedBox(height: AppSpacing.xl),
+        Text(
+          'Feedback preference',
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
           ),
-          child: const Text('Continue'),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          'Choose how often your coach shares gentle tips during a chat.',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        ..._feedbackOptions.map((option) {
+          final selected = _feedbackPreference == option.value;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: _SelectableOptionCard(
+              title: option.label,
+              description: option.description,
+              icon: option.icon,
+              selected: selected,
+              onTap: () => setState(() => _feedbackPreference = option.value),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildBackupOptInContent() {
+    return Column(
+      key: const ValueKey('onboarding-step-backup'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: AppSpacing.xl),
+        Center(
+          child: Container(
+            width: 88,
+            height: 88,
+            decoration: const BoxDecoration(
+              color: AppColors.surfaceBrand,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.cloud_done_outlined,
+              size: 44,
+              color: AppColors.primary,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xxl),
+        Text(
+          'Keep your progress safe',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Optionally back up your profile, history, and recaps privately to '
+          'your own Google Drive. Your raw audio and full transcripts are never saved.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: AppColors.textSecondary,
+            height: 1.5,
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildBackupOptInStep(AppState appState, bool isBusy) {
-    return Column(
-      key: const ValueKey('onboarding-step-backup'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 16),
-        const Icon(
-          Icons.cloud_done_outlined,
-          size: 56,
-          color: AppColors.primary,
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'Keep your progress safe',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineSmall
-              ?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Back up your profile, history, and recaps privately to your own '
-          'Google Drive. Raw audio and full transcripts are never '
-          'saved or uploaded.',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: AppColors.textSecondary),
-        ),
-        const SizedBox(height: 36),
-        if (isBusy)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 16),
-            child: LinearProgressIndicator(),
+  Widget _buildBottomActions(AppState appState, bool isBusy) {
+    if (_step == 0) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilledButton(
+            onPressed: isBusy ? null : () => setState(() => _step = 1),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              padding: AppSpacing.buttonPadding,
+              shape: const StadiumBorder(),
+            ),
+            child: const Text('Create a new account'),
           ),
-        FilledButton.icon(
-          onPressed: isBusy
-              ? null
-              : () => _completeOnboarding(connectDrive: true),
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 16),
+          const SizedBox(height: AppSpacing.md),
+          OutlinedButton.icon(
+            onPressed: isBusy ? null : _signInAndRestore,
+            style: OutlinedButton.styleFrom(
+              padding: AppSpacing.buttonPadding,
+              shape: const StadiumBorder(),
+              side: const BorderSide(color: AppColors.sand),
+              backgroundColor: AppColors.surface,
+            ),
+            icon: const Icon(Icons.login_rounded, size: 20),
+            label: Text(
+              appState.isSyncingDrive
+                  ? (appState.driveStatusMessage ??
+                        'Checking for your backup...')
+                  : 'I already have an account',
+            ),
           ),
-          icon: const Icon(Icons.cloud_upload_outlined),
-          label: const Text('Connect Google Drive'),
+        ],
+      );
+    }
+
+    if (_step == _totalSteps - 1) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (isBusy)
+            const Padding(
+              padding: EdgeInsets.only(bottom: AppSpacing.md),
+              child: LinearProgressIndicator(),
+            ),
+          FilledButton.icon(
+            onPressed:
+                isBusy ? null : () => _completeOnboarding(connectDrive: true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              padding: AppSpacing.buttonPadding,
+              shape: const StadiumBorder(),
+            ),
+            icon: const Icon(Icons.cloud_upload_outlined),
+            label: const Text('Connect Google Drive'),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          TextButton(
+            onPressed:
+                isBusy ? null : () => _completeOnboarding(connectDrive: false),
+            child: const Text('Skip for now'),
+          ),
+        ],
+      );
+    }
+
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton(
+        onPressed: isBusy ? null : _nextStep,
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          padding: AppSpacing.buttonPadding,
+          shape: const StadiumBorder(),
         ),
-        const SizedBox(height: 12),
-        TextButton(
-          onPressed: isBusy
-              ? null
-              : () => _completeOnboarding(connectDrive: false),
-          child: const Text('Skip for now'),
+        child: const Text('Continue'),
+      ),
+    );
+  }
+}
+
+class _SelectableOptionCard extends StatelessWidget {
+  const _SelectableOptionCard({
+    required this.title,
+    required this.description,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+
+  final String title;
+  final String description;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: AppSpacing.cardPadding,
+        decoration: BoxDecoration(
+          color: selected ? AppColors.surfaceBrand : AppColors.surface,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
+          border: Border.all(
+            color: selected ? AppColors.primary : AppColors.sand,
+            width: selected ? 1.8 : 1,
+          ),
         ),
-      ],
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (icon != null) ...[
+              Icon(
+                icon,
+                size: 20,
+                color: selected ? AppColors.primary : AppColors.textSecondary,
+              ),
+              const SizedBox(width: AppSpacing.md),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    description,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Icon(
+              selected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_off_rounded,
+              size: 20,
+              color: selected ? AppColors.primary : AppColors.textTertiary,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

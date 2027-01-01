@@ -11,8 +11,7 @@ import 'services/drive_sync_adapter.dart';
 import 'services/google_auth_service.dart';
 import 'services/token_broker_service.dart';
 import 'state/app_state.dart';
-import 'ui/screens/conversation_screen.dart';
-import 'ui/screens/onboarding_screen.dart';
+import 'ui/screens/splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,41 +47,7 @@ class TalkingBudApp extends StatelessWidget {
       title: 'TalkingBud',
       theme: AppTheme.lightTheme,
       navigatorObservers: [appRouteObserver],
-      home: const _LaunchGate(),
-    );
-  }
-}
-
-class _LaunchGate extends StatefulWidget {
-  const _LaunchGate();
-
-  @override
-  State<_LaunchGate> createState() => _LaunchGateState();
-}
-
-class _LaunchGateState extends State<_LaunchGate> {
-  late final Future<bool> _restoreFuture;
-
-  @override
-  void initState() {
-    super.initState();
-    _restoreFuture = context.read<AppState>().tryRestoreSession();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<bool>(
-      future: _restoreFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-        return (snapshot.data ?? false)
-            ? const ConversationScreen()
-            : const OnboardingScreen();
-      },
+      home: const SplashScreen(),
     );
   }
 }
