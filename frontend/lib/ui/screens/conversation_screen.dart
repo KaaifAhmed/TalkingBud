@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../ai/companion_personas.dart';
 import '../../core/navigation/app_route_observer.dart';
 import '../../core/theme/app_colors.dart';
+import '../widgets/talking_bud_logo.dart';
 import '../../models/active_session_state.dart';
 import '../../shared/widgets/companion/companion_state.dart';
 import '../../shared/widgets/companion/voice_waveform.dart';
@@ -206,21 +208,22 @@ class _ConversationScreenState extends State<ConversationScreen>
             ),
           ),
         ),
-        title: Image.asset('assets/logo-light.png', height: 28),
+        title: const TalkingBudLogo(),
         actions: [
           if (session != null)
-            IconButton(
-              onPressed: appState.isLoading ? null : () => _endSession(context),
-              tooltip: 'End session',
-              icon: const Icon(Icons.logout_rounded),
-            )
-          else
-            IconButton(
-              onPressed: appState.isLoading
-                  ? null
-                  : () => appState.startSession(),
-              tooltip: 'End session',
-              icon: const Icon(Icons.logout_rounded),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: TextButton(
+                onPressed: appState.isLoading ? null : () => _endSession(context),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                child: const Text(
+                  'End chat',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
             ),
         ],
       ),
@@ -349,6 +352,36 @@ class _ConversationScreenState extends State<ConversationScreen>
                       ),
                     ),
                   ),
+                  const SizedBox(height: 4),
+                  Builder(
+                    builder: (context) {
+                      final partnerName = resolveCompanionPersona(
+                        appState.selectedAvatarId,
+                      ).name;
+                      final statusLabel = switch (session.connectionStatus) {
+                        ConnectionStatus.connecting => 'Connecting…',
+                        ConnectionStatus.reconnecting => 'Reconnecting…',
+                        ConnectionStatus.error => 'Connection paused',
+                        ConnectionStatus.connected => switch (session.avatarState) {
+                            AvatarState.idle => 'Tap mic to speak',
+                            AvatarState.listening => 'Listening…',
+                            AvatarState.processing => 'Thinking…',
+                            AvatarState.greeting ||
+                            AvatarState.speaking =>
+                              '$partnerName is speaking',
+                          },
+                      };
+                      return Text(
+                        statusLabel,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: session.isUserSpeaking
+                              ? AppColors.error
+                              : AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      );
+                    },
+                  ),
                   const SizedBox(height: 12),
                   ValueListenableBuilder<double>(
                     valueListenable: appState.audioLevel,
@@ -387,21 +420,35 @@ class _ConversationScreenState extends State<ConversationScreen>
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
+                            Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
                             CoachingHistoryButton(
                               hasUnread: appState.hasUnreadCoaching,
-                          onPressed: () {
-                            showModalBottomSheet<void>(
-                              context: context,
-                              isScrollControlled: true,
-                              builder: (_) => CoachingHistorySheet(
-                                moments: session.coachingMoments,
-                                onFlag: (id) => appState.flagFeedback(
-                                  targetType: 'coaching_moment',
-                                  targetId: id,
-                                ),
-                              ),
-                            );
-                          },
+                              onPressed: () {
+                                showModalBottomSheet<void>(
+                                  context: context,
+                                  isScrollControlled: true,
+                                  builder: (_) => CoachingHistorySheet(
+                                    moments: session.coachingMoments,
+                                    onFlag: (id) => appState.flagFeedback(
+                                      targetType: 'coaching_moment',
+                                      targetId: id,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Hints',
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: AppColors.textSecondary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                            ),
+                          ],
                         ),
                         const SizedBox(width: 24),
                         GestureDetector(
@@ -419,19 +466,32 @@ class _ConversationScreenState extends State<ConversationScreen>
                             radius: 44,
                             backgroundColor: session.isUserSpeaking
                                 ? Theme.of(context).colorScheme.error
+                                : session.isAiSpeaking
+                                ? AppColors.secondary.withValues(alpha: 0.7)
                                 : microphoneDisabled
-                                ? Theme.of(context).colorScheme.onSurface
-                                      .withValues(alpha: 0.38)
+                                ? AppColors.primary.withValues(alpha: 0.75)
                                 : Theme.of(context).colorScheme.primary,
-                            child: Icon(
-                              microphoneDisabled && !session.isUserSpeaking
-                                  ? Icons.hourglass_top
-                                  : session.isUserSpeaking
-                                  ? Icons.stop
-                                  : Icons.mic,
-                              color: Colors.white,
-                              size: 38,
-                            ),
+                            child: session.connectionStatus ==
+                                    ConnectionStatus.connecting
+                                ? const SizedBox(
+                                    width: 28,
+                                    height: 28,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 3,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Icon(
+                                    session.isUserSpeaking
+                                        ? Icons.stop_rounded
+                                        : session.isAiSpeaking
+                                        ? Icons.graphic_eq_rounded
+                                        : Icons.mic_rounded,
+                                    color: session.isAiSpeaking
+                                        ? AppColors.primary
+                                        : Colors.white,
+                                    size: 38,
+                                  ),
                           ),
                         ),
                         const SizedBox(width: 24),

@@ -92,36 +92,85 @@ class ConversationDrawer extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             const Divider(color: AppColors.sand),
-            // const SizedBox(height: 12),
-            // Text('Analytics', style: Theme.of(context).textTheme.titleSmall),
-            // const SizedBox(height: 8),
-            // Card(
-            //   child: Padding(
-            //     padding: const EdgeInsets.all(12),
-            //     child: Column(
-            //       crossAxisAlignment: CrossAxisAlignment.start,
-            //       children: [
-            //         Wrap(
-            //           spacing: 16,
-            //           runSpacing: 8,
-            //           children: [
-            //             Text('Sessions: ${dashboard?.totalSessions ?? 0}'),
-            //             Text(
-            //               'Minutes: ${dashboard?.totalSpeakingMinutes ?? 0}',
-            //             ),
-            //           ],
-            //         ),
-            //         if (dashboard != null) ...[
-            //           const SizedBox(height: 8),
-            //           Text(
-            //             'Focus: ${dashboard.suggestedFocus}',
-            //             style: Theme.of(context).textTheme.bodySmall,
-            //           ),
-            //         ],
-            //       ],
-            //     ),
-            //   ),
-            // ),
+            const SizedBox(height: 12),
+            Text(
+              'Your progress',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Card(
+              elevation: 0,
+              margin: EdgeInsets.zero,
+              color: AppColors.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: AppColors.sand),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${dashboard?.totalSessions ?? 0}',
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                              Text(
+                                'Sessions',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${dashboard?.totalSpeakingMinutes ?? 0}',
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                              Text(
+                                'Minutes',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (dashboard != null &&
+                        dashboard.suggestedFocus.trim().isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      const Divider(color: AppColors.sand, height: 1),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Focus: ${dashboard.suggestedFocus}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
             const SizedBox(height: 20),
             Text(
               'Recent conversations',

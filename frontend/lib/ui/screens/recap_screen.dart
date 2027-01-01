@@ -100,6 +100,7 @@ class RecapScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         actions: [
           IconButton(
             onPressed: recap.isFlagged
@@ -180,11 +181,14 @@ class RecapScreen extends StatelessWidget {
             if (recap.coachingMoments.isNotEmpty) ...[
               const SizedBox(height: 20),
               Text(
-                'Coaching Moments',
-                style: Theme.of(context).textTheme.titleMedium,
+                'You said → Better',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
               ),
               const SizedBox(height: 8),
-              ...recap.coachingMoments.map(
+              ...recap.coachingMoments.take(3).map(
                 (m) => Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: CoachingCard(
@@ -198,20 +202,51 @@ class RecapScreen extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 28),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+            if (nextFocusList.isNotEmpty) ...[
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                  onPressed: () {
+                    Navigator.of(context).popUntil((r) => r.isFirst);
+                    appState.startSession().catchError((_) {});
+                  },
+                  child: const Text('Practise this'),
                 ),
-                onPressed: () {
-                  Navigator.of(context).popUntil((r) => r.isFirst);
-                  appState.startSession().catchError((_) {});
-                },
-                child: const Text('Back to Conversation'),
               ),
-            ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                  onPressed: () {
+                    Navigator.of(context).popUntil((r) => r.isFirst);
+                    appState.startSession().catchError((_) {});
+                  },
+                  child: const Text('Start new chat'),
+                ),
+              ),
+            ] else
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                  onPressed: () {
+                    Navigator.of(context).popUntil((r) => r.isFirst);
+                    appState.startSession().catchError((_) {});
+                  },
+                  child: const Text('Start new chat'),
+                ),
+              ),
           ],
         ),
       ),

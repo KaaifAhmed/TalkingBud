@@ -37,6 +37,12 @@ class AppTheme {
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
+        titleTextStyle: TextStyle(
+          color: AppColors.textPrimary,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+        ),
       ),
       drawerTheme: const DrawerThemeData(
         backgroundColor: AppColors.background,
@@ -45,8 +51,8 @@ class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: AppColors.surface,
-        elevation: 0,
-        shadowColor: Colors.transparent,
+        elevation: 1,
+        shadowColor: AppColors.primary.withValues(alpha: 0.08),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusLg),
           side: BorderSide(
@@ -70,6 +76,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(14),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          minimumSize: const Size(0, 52),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -94,6 +101,11 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusMd),
         ),
+      ),
+      dividerTheme: DividerThemeData(
+        color: AppColors.sand.withValues(alpha: 0.75),
+        thickness: 1,
+        space: 1,
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.charcoal,

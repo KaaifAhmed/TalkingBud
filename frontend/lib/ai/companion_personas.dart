@@ -3,12 +3,14 @@ class CompanionPersona {
   const CompanionPersona({
     required this.id,
     required this.name,
+    required this.tagline,
     required this.toneInstruction,
     required this.googlePersonaName,
   });
 
   final String id;
   final String name;
+  final String tagline;
   final String toneInstruction;
   final String googlePersonaName;
 }
@@ -18,6 +20,7 @@ const Map<String, CompanionPersona> companionPersonas = {
   'avatar_1': CompanionPersona(
     id: 'avatar_1',
     name: 'Alex',
+    tagline: 'Friendly, curious & upbeat',
     toneInstruction:
         'You are Alex, a friendly, curious, and approachable English speaking partner.',
     googlePersonaName: 'Puck',
@@ -25,6 +28,7 @@ const Map<String, CompanionPersona> companionPersonas = {
   'avatar_2': CompanionPersona(
     id: 'avatar_2',
     name: 'Emma',
+    tagline: 'Warm, patient & encouraging',
     toneInstruction:
         'You are Emma, a warm, supportive, and encouraging English speaking partner.',
     googlePersonaName: 'Leda',
@@ -32,6 +36,7 @@ const Map<String, CompanionPersona> companionPersonas = {
   'avatar_3': CompanionPersona(
     id: 'avatar_3',
     name: 'Jordan',
+    tagline: 'Thoughtful, calm & articulate',
     toneInstruction:
         'You are Jordan, a thoughtful, composed, and articulate English speaking partner.',
     googlePersonaName: 'Enceladus',

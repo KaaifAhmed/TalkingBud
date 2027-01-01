@@ -19,7 +19,7 @@ class IntroCarouselScreen extends StatefulWidget {
 }
 
 class _IntroCarouselScreenState extends State<IntroCarouselScreen> {
-  static const int _slideCount = 3;
+  static const int _slideCount = 2;
   final PageController _pageController = PageController();
   int _currentPage = 0;
 
@@ -111,19 +111,13 @@ class _IntroCarouselScreenState extends State<IntroCarouselScreen> {
                     visual: _VoicePracticeVisual(),
                     headline: 'Learn English with casual conversations.',
                     proofPoint:
-                        'Chat live with a friendly AI partner that listens first and responds naturally—at your own pace.',
+                        'Chat live with a friendly AI partner that listens first and responds naturally—private, local-first, and zero saved audio.',
                   ),
                   _IntroSlide(
                     visual: _CoachingVisual(),
                     headline: 'Gentle hints in the moment, real recaps after.',
                     proofPoint:
                         'Get brief, level-appropriate tips without interrupting your flow, plus a clear summary when you finish.',
-                  ),
-                  _IntroSlide(
-                    visual: _PrivacyVisual(),
-                    headline: 'Your progress stays yours.',
-                    proofPoint:
-                        'Saved privately on your phone with optional Google Drive backup. Your raw audio and full transcripts are never stored.',
                   ),
                 ],
               ),

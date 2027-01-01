@@ -8,6 +8,7 @@ import '../../shared/widgets/companion/companion_state.dart';
 import '../../shared/widgets/companion/conversation_companion.dart';
 import '../../state/app_state.dart';
 import '../widgets/interactive_avatar_picker.dart';
+import '../widgets/talking_bud_logo.dart';
 import 'conversation_screen.dart';
 
 /// Upgraded 4-step Material 3 Onboarding & Login Wizard.
@@ -228,7 +229,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         backgroundColor: AppColors.background,
         elevation: 0,
         centerTitle: true,
-        title: Image.asset('assets/logo-light.png', height: 28),
+        title: const TalkingBudLogo(),
         leading: _step > 0
             ? IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),

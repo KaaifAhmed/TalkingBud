@@ -360,14 +360,6 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          FilledButton(
-            onPressed: appState.isLoading ? null : _save,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-            child: const Text('Save Changes'),
-          ),
-          const SizedBox(height: 20),
 
           // 3. Backup & Account
           _SettingsSectionCard(
@@ -442,7 +434,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               TextButton.icon(
                 onPressed: appState.isLoading ? null : _logout,
                 icon: const Icon(Icons.logout),
-                label: const Text('Disconnect / Log out'),
+                label: const Text('Log out'),
               ),
             ],
           ),

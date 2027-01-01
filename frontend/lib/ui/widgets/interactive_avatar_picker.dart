@@ -20,7 +20,7 @@ class InteractiveAvatarPicker extends StatefulWidget {
     required this.selectedAvatarId,
     required this.onSelected,
     this.onPreviewVoice,
-    this.height = 250,
+    this.height = 176,
   });
 
   final String selectedAvatarId;
@@ -151,10 +151,10 @@ class _InteractiveAvatarPickerState extends State<InteractiveAvatarPicker> {
                           ? ConversationState.speaking
                           : ConversationState.idle,
                       audioLevel: isPreviewing ? 0.65 : 0.0,
-                      size: 112,
+                      size: 72,
                       personality: CompanionPersonality.forAvatar(persona.id),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     Text(
                       persona.name,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -162,11 +162,12 @@ class _InteractiveAvatarPickerState extends State<InteractiveAvatarPicker> {
                         color: AppColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
-                      isPreviewing
-                          ? 'Previewing voice...'
-                          : 'Tap to preview ${persona.name}',
+                      isPreviewing ? 'Previewing voice...' : persona.tagline,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: isPreviewing
                             ? AppColors.primary
